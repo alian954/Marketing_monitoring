@@ -47,6 +47,7 @@ class ApiTokenController extends Controller
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:80'],
             'expires_in' => ['required', 'string', Rule::in(array_keys(self::EXPIRY_OPTIONS))],
+            'allows_lead_writes' => ['nullable', 'boolean'],
         ], [
             'name.required' => '請輸入名稱，例如 Looker Studio。',
             'name.max' => '名稱不得超過 80 個字。',
@@ -61,6 +62,7 @@ class ApiTokenController extends Controller
             $user,
             trim($validated['name']),
             $validated['expires_in'] === 'never' ? null : now()->addDays((int) $validated['expires_in']),
+            (bool) ($validated['allows_lead_writes'] ?? false),
         );
 
         return redirect()

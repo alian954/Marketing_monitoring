@@ -100,6 +100,7 @@
                 <div>
                     <h2 id="lead-import-title" class="panel-title">匯入名單 CSV</h2>
                     <p class="panel-description">同一筆名單重複匯入時會更新狀態，可每週匯出 CRM 最新狀態覆蓋。Email 與電話只用雜湊值辨識，不會保存。</p>
+                    <p class="panel-description">想自動同步？CRM、表單工具或 Zapier／Make 可呼叫名單 API（客戶編號 {{ $client->id }}）即時推送@if (auth()->user()?->isWorkspaceOwner())，請到<a href="{{ route('api-tokens.index') }}">資料 API</a>建立可寫入名單的金鑰@else，請工作區擁有者建立可寫入名單的 API 金鑰@endif。</p>
                 </div>
             </div>
             <div class="panel-body">

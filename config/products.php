@@ -171,6 +171,7 @@ return [
             'api.v1.clients.index' => ['marketing.reports'],
             'api.v1.clients.summary' => ['marketing.reports'],
             'api.v1.clients.daily-performance' => ['marketing.reports'],
+            'api.v1.clients.leads.store' => ['marketing.reports'],
             'api-tokens.index' => ['marketing.reports'],
             'api-tokens.store' => ['marketing.reports'],
             'api-tokens.destroy' => ['marketing.reports'],

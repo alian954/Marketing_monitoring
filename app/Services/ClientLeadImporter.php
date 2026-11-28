@@ -96,46 +96,140 @@ class ClientLeadImporter
         $errorCount = 0;
 
         foreach ($csv['rows'] as $row) {
-            $cells = $row['cells'];
-            $reference = $this->reference($cells);
-            $createdOn = MarketingCsvReader::date($cells['date']);
-            $dealValue = isset($cells['deal_value']) ? MarketingCsvReader::number($cells['deal_value']) : null;
-            $currencyCode = strtoupper(trim($cells['currency'] ?? '')) ?: $defaultCurrencyCode;
-            $message = match (true) {
-                $reference === null => '缺少名單編號、Email 或電話。',
-                $createdOn === null => '日期格式無法辨識：'.mb_substr($cells['date'], 0, 30),
-                $dealValue !== null && $dealValue < 0 => '成交金額不可為負數。',
-                preg_match('/^[A-Z]{3}$/', $currencyCode) !== 1 => '幣別必須是 3 碼英文代碼。',
-                default => null,
-            };
+            $normalized = $this->normalize($row['cells'], $defaultCurrencyCode);
 
-            if ($message !== null) {
+            if (is_string($normalized)) {
                 $errorCount++;
 
                 if (count($errors) < self::MAX_REPORTED_ERRORS) {
-                    $errors[] = ['line' => $row['line'], 'message' => $message];
+                    $errors[] = ['line' => $row['line'], 'message' => $normalized];
                 }
 
                 continue;
             }
 
-            $gclid = trim($cells['gclid'] ?? '');
-            $source = trim($cells['source'] ?? '');
-            $stage = self::stageFor(trim($cells['status'] ?? ''), $dealValue);
-            $wonOn = isset($cells['won_date']) ? MarketingCsvReader::date($cells['won_date']) : null;
-            $records[$reference] = [
-                'lead_reference' => $reference,
-                'created_on' => $createdOn,
-                'platform' => $source === '' && $gclid !== '' ? 'google_ads' : self::platformFor($source),
-                'campaign_name' => mb_substr(trim($cells['campaign'] ?? ''), 0, 191) ?: null,
-                'stage' => $stage,
-                'deal_value' => $stage === ClientLead::STAGE_WON && $dealValue !== null ? number_format($dealValue, 2, '.', '') : null,
-                'won_on' => $stage === ClientLead::STAGE_WON ? ($wonOn ?? $createdOn) : null,
-                'currency_code' => $currencyCode,
-                'google_click_id' => $gclid === '' ? null : mb_substr($gclid, 0, 255),
-            ];
+            $records[$normalized['lead_reference']] = $normalized;
         }
 
+        return [
+            'imported' => $this->upsert($client, $records),
+            'stages' => $this->stageCounts($records),
+            'errors' => $errors,
+            'error_count' => $errorCount,
+            'truncated' => $csv['truncated'],
+            ...$this->dateRange($records),
+        ];
+    }
+
+    /**
+     * Upserts leads pushed by a CRM or form tool through the API.
+     *
+     * Each lead uses the same field keys as the CSV columns (reference, email, phone, date, source,
+     * campaign, status, deal_value, won_date, gclid, currency). A lead that already exists may be sent
+     * without a date to update only its status and deal value, which is how CRMs report stage changes.
+     *
+     * @param  list<array<string, string>>  $leads
+     * @return array{imported: int, stages: array<string, int>, errors: list<array{index: int, message: string}>, error_count: int, from: string|null, to: string|null}
+     */
+    public function importFromApi(Client $client, array $leads, string $defaultCurrencyCode): array
+    {
+        $references = [];
+
+        foreach ($leads as $index => $cells) {
+            $references[$index] = $this->reference($cells);
+        }
+
+        $existingLeads = $client->leads()
+            ->whereIn('lead_reference', array_values(array_filter($references)))
+            ->get()
+            ->keyBy('lead_reference');
+        $records = [];
+        $errors = [];
+
+        foreach ($leads as $index => $cells) {
+            $existingLead = $references[$index] === null ? null : $existingLeads->get($references[$index]);
+
+            if ($existingLead instanceof ClientLead && trim($cells['date'] ?? '') === '') {
+                $cells['date'] = $existingLead->created_on->toDateString();
+                $cells['source'] ??= '';
+                $cells['campaign'] ??= (string) $existingLead->campaign_name;
+                $cells['currency'] ??= $existingLead->currency_code;
+            }
+
+            if ($existingLead instanceof ClientLead) {
+                $cells['status'] ??= $existingLead->stage;
+                $cells['deal_value'] ??= (string) $existingLead->deal_value;
+                $cells['won_date'] ??= (string) $existingLead->won_on?->toDateString();
+            }
+
+            $normalized = $this->normalize($cells, $defaultCurrencyCode);
+
+            if (is_string($normalized)) {
+                $errors[] = ['index' => $index, 'message' => $normalized];
+
+                continue;
+            }
+
+            if ($existingLead instanceof ClientLead && trim($cells['source'] ?? '') === '' && $normalized['google_click_id'] === null) {
+                $normalized['platform'] = $existingLead->platform;
+                $normalized['google_click_id'] = $existingLead->google_click_id;
+            }
+
+            $records[$normalized['lead_reference']] = $normalized;
+        }
+
+        return [
+            'imported' => $this->upsert($client, $records),
+            'stages' => $this->stageCounts($records),
+            'errors' => array_slice($errors, 0, self::MAX_REPORTED_ERRORS),
+            'error_count' => count($errors),
+            ...$this->dateRange($records),
+        ];
+    }
+
+    /**
+     * @param  array<string, string>  $cells
+     * @return array{lead_reference: string, created_on: string, platform: string, campaign_name: string|null, stage: string, deal_value: string|null, won_on: string|null, currency_code: string, google_click_id: string|null}|string The record, or the reason it was rejected.
+     */
+    private function normalize(array $cells, string $defaultCurrencyCode): array|string
+    {
+        $reference = $this->reference($cells);
+        $createdOn = MarketingCsvReader::date($cells['date'] ?? '');
+        $dealValue = isset($cells['deal_value']) ? MarketingCsvReader::number($cells['deal_value']) : null;
+        $currencyCode = strtoupper(trim($cells['currency'] ?? '')) ?: $defaultCurrencyCode;
+        $message = match (true) {
+            $reference === null => '缺少名單編號、Email 或電話。',
+            $createdOn === null => '日期格式無法辨識：'.mb_substr($cells['date'] ?? '', 0, 30),
+            $dealValue !== null && $dealValue < 0 => '成交金額不可為負數。',
+            preg_match('/^[A-Z]{3}$/', $currencyCode) !== 1 => '幣別必須是 3 碼英文代碼。',
+            default => null,
+        };
+
+        if ($message !== null) {
+            return $message;
+        }
+
+        $gclid = trim($cells['gclid'] ?? '');
+        $source = trim($cells['source'] ?? '');
+        $stage = self::stageFor(trim($cells['status'] ?? ''), $dealValue);
+        $wonOn = isset($cells['won_date']) ? MarketingCsvReader::date($cells['won_date']) : null;
+
+        return [
+            'lead_reference' => $reference,
+            'created_on' => $createdOn,
+            'platform' => $source === '' && $gclid !== '' ? 'google_ads' : self::platformFor($source),
+            'campaign_name' => mb_substr(trim($cells['campaign'] ?? ''), 0, 191) ?: null,
+            'stage' => $stage,
+            'deal_value' => $stage === ClientLead::STAGE_WON && $dealValue !== null ? number_format($dealValue, 2, '.', '') : null,
+            'won_on' => $stage === ClientLead::STAGE_WON ? ($wonOn ?? $createdOn) : null,
+            'currency_code' => $currencyCode,
+            'google_click_id' => $gclid === '' ? null : mb_substr($gclid, 0, 255),
+        ];
+    }
+
+    /** @param array<string, array<string, mixed>> $records */
+    private function upsert(Client $client, array $records): int
+    {
         $imported = 0;
 
         DB::transaction(function () use ($client, $records, &$imported): void {
@@ -150,20 +244,33 @@ class ClientLeadImporter
             }
         });
 
+        return $imported;
+    }
+
+    /**
+     * @param  array<string, array{stage: string}>  $records
+     * @return array<string, int>
+     */
+    private function stageCounts(array $records): array
+    {
         $stages = array_fill_keys(array_keys(ClientLead::STAGE_LABELS), 0);
 
         foreach ($records as $record) {
             $stages[$record['stage']]++;
         }
 
+        return $stages;
+    }
+
+    /**
+     * @param  array<string, array{created_on: string}>  $records
+     * @return array{from: string|null, to: string|null}
+     */
+    private function dateRange(array $records): array
+    {
         $dates = array_column($records, 'created_on');
 
         return [
-            'imported' => $imported,
-            'stages' => $stages,
-            'errors' => $errors,
-            'error_count' => $errorCount,
-            'truncated' => $csv['truncated'],
             'from' => $dates === [] ? null : min($dates),
             'to' => $dates === [] ? null : max($dates),
         ];

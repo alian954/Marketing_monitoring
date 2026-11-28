@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\Auth;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Authenticates read-only API requests by bearer token and acts as the token's creator, so the
+ * Authenticates API requests by bearer token and acts as the token's creator, so the
  * same workspace and client scopes as the web app apply to everything the API returns.
  *
  * Runs before route model binding, otherwise bound clients would be resolved without a scope.
@@ -39,6 +39,7 @@ class AuthenticateApiToken
         }
 
         Auth::guard('web')->setUser($user);
+        $request->attributes->set(ApiToken::class, $token);
 
         if ($user->workspaceOwnerId() !== (int) $token->workspace_owner_user_id) {
             return response()->json(['message' => '此 API 金鑰所屬的工作區已無法存取。'], 403);

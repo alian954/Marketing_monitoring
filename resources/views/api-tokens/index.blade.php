@@ -15,7 +15,7 @@
     <div class="page-heading">
         <div class="heading-copy">
             <h1 class="page-title">資料 API</h1>
-            <p class="page-description">建立唯讀 API 金鑰，讓 Looker Studio、Google Sheets（Apps Script）、Power BI 或自家系統讀取客戶的跨平台成效。金鑰只能讀取資料，權限與建立者相同。</p>
+            <p class="page-description">建立 API 金鑰，讓 Looker Studio、Google Sheets（Apps Script）、Power BI 或自家系統讀取客戶的跨平台成效；也可讓 CRM、表單工具或 Zapier／Make 推送名單。金鑰預設只能讀取資料，權限與建立者相同。</p>
         </div>
     </div>
 
@@ -54,6 +54,10 @@
                         @error('expires_in')<p class="field-error" role="alert">{{ $message }}</p>@enderror
                     </div>
                 </div>
+                <label class="field-check spaced-top" for="api-token-lead-writes">
+                    <input id="api-token-lead-writes" name="allows_lead_writes" type="checkbox" value="1" @checked(old('allows_lead_writes'))>
+                    <span>允許寫入名單（CRM 或表單串接用，不會開放其他資料的修改）</span>
+                </label>
                 <div class="form-actions">
                     <button class="button button-primary" type="submit">建立金鑰</button>
                 </div>
@@ -83,7 +87,7 @@
                     <tbody>
                         @foreach ($tokens as $token)
                             <tr>
-                                <th scope="row">{{ $token->name }}<span class="secondary-text">{{ $token->token_prefix }}…</span></th>
+                                <th scope="row">{{ $token->name }}<span class="secondary-text">{{ $token->token_prefix }}…@if ($token->allows_lead_writes) · 可寫入名單@endif</span></th>
                                 <td>{{ $token->user?->name ?? '—' }}</td>
                                 <td>{{ $token->last_used_at?->timezone('Asia/Taipei')->format('Y/n/j H:i') ?? '尚未使用' }}</td>
                                 <td>
@@ -135,6 +139,10 @@
                         <tr>
                             <th scope="row"><code>GET {{ $baseUrl }}/clients/{id}/daily-performance</code></th>
                             <td>每日各平台花費、轉換與實際營收；加上 <code>?format=csv</code> 可下載 CSV。</td>
+                        </tr>
+                        <tr>
+                            <th scope="row"><code>POST {{ $baseUrl }}/clients/{id}/leads</code></th>
+                            <td>需勾選「允許寫入名單」的金鑰。以 JSON 傳送 <code>{"leads": [...]}</code>，每次最多 500 筆；欄位有 <code>id</code>、<code>email</code>、<code>phone</code>（至少一項，Email 與電話只保存雜湊值）、<code>created_at</code>、<code>source</code>、<code>campaign</code>、<code>status</code>、<code>deal_value</code>、<code>won_at</code>、<code>gclid</code>、<code>currency</code>。同一名單重送會更新階段；已存在的名單可省略 <code>created_at</code>，只更新狀態與成交金額。</td>
                         </tr>
                     </tbody>
                 </table>
