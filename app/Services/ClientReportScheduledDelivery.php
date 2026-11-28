@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Mail\ClientReportDelivered;
 use App\Models\Client;
+use App\Models\ClientMarketingInsight;
 use App\Models\ClientReportSchedule;
 use App\Models\ClientReportShare;
 use App\Models\Organization;
@@ -88,6 +89,9 @@ class ClientReportScheduledDelivery
                 'expires_at' => now()->addDays($schedule->frequency === ClientReportSchedule::FREQUENCY_MONTHLY ? 90 : 30),
             ]);
             $snapshot = $this->snapshotRecorder->record($share, null);
+            $insight = in_array(ClientReportShare::SECTION_AI_INSIGHT, $share->selectedReportSections(), true)
+                ? ClientMarketingInsight::latestCompletedWithin((int) $client->getKey(), $period['from']->toDateString(), $period['to']->toDateString())
+                : null;
 
             Mail::to($schedule->recipientList())->send(new ClientReportDelivered(
                 brandName: $template->report_brand_name ?? (string) config('app.name'),
@@ -98,6 +102,7 @@ class ClientReportScheduledDelivery
                 expiresAt: $share->expires_at,
                 csvContent: (string) $snapshot->csv_content,
                 csvFilename: 'client-report-'.$period['from']->toDateString().'-to-'.$period['to']->toDateString().'.csv',
+                insightSummary: $insight?->sections()['summary'] ?? null,
             ));
         } catch (Throwable $exception) {
             Log::warning('Scheduled client report could not be delivered.', [

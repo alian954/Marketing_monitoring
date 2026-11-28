@@ -23,6 +23,7 @@ class ClientReportDelivered extends Mailable
         public readonly DateTimeImmutable $expiresAt,
         public readonly string $csvContent,
         public readonly string $csvFilename,
+        public readonly ?string $insightSummary = null,
     ) {}
 
     public function envelope(): Envelope

@@ -33,6 +33,29 @@ class ClientMarketingInsight extends Model
         return $this->belongsTo(User::class, 'requested_by_user_id');
     }
 
+    /**
+     * The newest completed insight whose period lies inside the given report period.
+     *
+     * Reads across workspace scopes because public report links and scheduled deliveries run without a signed-in user.
+     */
+    public static function latestCompletedWithin(int $clientId, ?string $fromOn, ?string $toOn): ?self
+    {
+        $query = static::query()
+            ->where('client_id', $clientId)
+            ->where('status', self::STATUS_COMPLETED);
+
+        if ($fromOn !== null && $toOn !== null) {
+            $query->whereDate('from_on', '>=', $fromOn)->whereDate('to_on', '<=', $toOn);
+        }
+
+        return $query
+            ->orderByDesc('to_on')
+            ->orderByDesc('completed_at')
+            ->orderByDesc('id')
+            ->get()
+            ->first(static fn (self $insight): bool => $insight->sections() !== null);
+    }
+
     public function isPending(): bool
     {
         return $this->status === self::STATUS_PENDING;

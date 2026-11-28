@@ -24,6 +24,8 @@ class ClientReportShare extends Model
 
     public const SECTION_ESTIMATED_PROFITABILITY = 'estimated_profitability';
 
+    public const SECTION_AI_INSIGHT = 'ai_insight';
+
     /** @var list<string> */
     public const DEFAULT_REPORT_SECTIONS = [
         self::SECTION_PUBLIC_ENGAGEMENT,
@@ -39,6 +41,7 @@ class ClientReportShare extends Model
         self::SECTION_META_MARKETING => 'Meta Ads',
         self::SECTION_GOOGLE_ADS => 'Google Ads',
         self::SECTION_ESTIMATED_PROFITABILITY => '估算獲利',
+        self::SECTION_AI_INSIGHT => 'AI 洞察',
     ];
 
     /** @use HasFactory<ClientReportShareFactory> */

@@ -49,6 +49,16 @@
         <a class="button button-secondary" href="{{ route('client-report-shares.public.export', ['token' => $token]) }}">下載 CSV</a>
     </div>
 
+    @if ($marketingInsight !== null)
+        <section class="panel public-status-panel spaced-top" aria-labelledby="shared-report-insight-title">
+            <div class="panel-body">
+                <h2 id="shared-report-insight-title" class="panel-title">成效洞察</h2>
+                <p class="campaign-report-secondary">分析期間 {{ $marketingInsight->from_on->format('Y/n/j') }}–{{ $marketingInsight->to_on->format('Y/n/j') }}，由 AI 依當時數據撰寫。</p>
+                <x-marketing-insight-sections :sections="$marketingInsight->sections()" />
+            </div>
+        </section>
+    @endif
+
     @if ($share->snapshots->isNotEmpty())
         <section class="panel public-status-panel spaced-top" aria-labelledby="shared-report-snapshots-title">
             <div class="panel-body">

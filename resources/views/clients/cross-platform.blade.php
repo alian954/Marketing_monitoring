@@ -164,28 +164,7 @@
             @elseif (! $insight->isCompleted() || $insight->sections() === null)
                 <p class="field-error" role="alert">{{ $insight->error_message ?? 'AI 摘要產生失敗，請重新產生。' }}</p>
             @else
-                @php $sections = $insight->sections(); @endphp
-                <p class="insight-summary">{{ $sections['summary'] }}</p>
-                <div class="insight-grid">
-                    <div>
-                        <h3 class="insight-heading">表現亮點</h3>
-                        <ul class="insight-list">
-                            @foreach ($sections['highlights'] as $item)<li>{{ $item }}</li>@endforeach
-                        </ul>
-                    </div>
-                    <div>
-                        <h3 class="insight-heading">需要注意</h3>
-                        <ul class="insight-list">
-                            @foreach ($sections['issues'] as $issue)<li><strong>{{ $issue['title'] }}</strong>：{{ $issue['detail'] }}</li>@endforeach
-                        </ul>
-                    </div>
-                    <div>
-                        <h3 class="insight-heading">下期建議</h3>
-                        <ul class="insight-list">
-                            @foreach ($sections['recommendations'] as $item)<li>{{ $item }}</li>@endforeach
-                        </ul>
-                    </div>
-                </div>
+                <x-marketing-insight-sections :sections="$insight->sections()" />
                 <p class="field-help">產生於 <time datetime="{{ $insight->completed_at?->toIso8601String() }}">{{ $insight->completed_at?->timezone('Asia/Taipei')->format('Y/n/j H:i') }}</time>。AI 摘要可能有誤，請對照上方數據確認後再提供給客戶。</p>
             @endif
         </div>

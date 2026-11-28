@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Mail\ClientReportDelivered;
 use App\Models\Client;
+use App\Models\ClientMarketingInsight;
 use App\Models\ClientReportSchedule;
 use App\Models\ClientReportShare;
 use App\Models\ClientReportTemplate;
@@ -309,6 +310,83 @@ class ClientReportScheduleTest extends TestCase
     /**
      * @return array{owner: User, client: Client, template: ClientReportTemplate, target: SocialEngagementTarget}
      */
+    public function test_scheduled_report_includes_the_latest_ai_insight_inside_the_report_period(): void
+    {
+        Mail::fake();
+        $this->travelTo(Carbon::parse('2026-11-30 08:41:00', 'Asia/Taipei'));
+        ['client' => $client, 'template' => $template] = $this->createClientWithTemplate();
+        $template->update(['report_sections' => [...ClientReportShare::DEFAULT_REPORT_SECTIONS, ClientReportShare::SECTION_AI_INSIGHT]]);
+        $this->createInsight($client, '2026-11-23', '2026-11-26', '前半週摘要');
+        $this->createInsight($client, '2026-11-23', '2026-11-29', '整週摘要');
+        $this->createInsight($client, '2026-11-01', '2026-11-29', '整月摘要');
+        $client->marketingInsights()->create([
+            'from_on' => '2026-11-27',
+            'to_on' => '2026-11-29',
+            'status' => ClientMarketingInsight::STATUS_PENDING,
+            'input_payload' => [],
+        ]);
+        ClientReportSchedule::factory()->create([
+            'client_report_template_id' => $template->id,
+            'recipients' => 'client@example.com',
+            'next_run_on' => '2026-11-30',
+        ]);
+
+        $this->artisan('client-reports:send-scheduled')->assertExitCode(0);
+
+        $mail = Mail::sent(ClientReportDelivered::class)->first();
+        $this->assertSame('整週摘要', $mail->insightSummary);
+        $mail->assertSeeInHtml('本期重點');
+        $mail->assertSeeInHtml('整週摘要');
+
+        $this->get($mail->reportUrl)
+            ->assertOk()
+            ->assertSee('成效洞察')
+            ->assertSee('整週摘要')
+            ->assertSee('整週亮點')
+            ->assertDontSee('整月摘要');
+    }
+
+    public function test_scheduled_report_omits_ai_insight_unless_the_template_selects_it(): void
+    {
+        Mail::fake();
+        $this->travelTo(Carbon::parse('2026-11-30 08:41:00', 'Asia/Taipei'));
+        ['client' => $client, 'template' => $template] = $this->createClientWithTemplate();
+        $this->createInsight($client, '2026-11-23', '2026-11-29', '整週摘要');
+        ClientReportSchedule::factory()->create([
+            'client_report_template_id' => $template->id,
+            'recipients' => 'client@example.com',
+            'next_run_on' => '2026-11-30',
+        ]);
+
+        $this->artisan('client-reports:send-scheduled')->assertExitCode(0);
+
+        $mail = Mail::sent(ClientReportDelivered::class)->first();
+        $this->assertNull($mail->insightSummary);
+        $mail->assertDontSeeInHtml('本期重點');
+        $this->get($mail->reportUrl)->assertOk()->assertDontSee('成效洞察')->assertDontSee('整週摘要');
+    }
+
+    private function createInsight(Client $client, string $fromOn, string $toOn, string $summary): ClientMarketingInsight
+    {
+        $insight = $client->marketingInsights()->create([
+            'from_on' => $fromOn,
+            'to_on' => $toOn,
+            'status' => ClientMarketingInsight::STATUS_COMPLETED,
+            'input_payload' => [],
+        ]);
+        $insight->forceFill([
+            'content' => [
+                'summary' => $summary,
+                'highlights' => [str_replace('摘要', '亮點', $summary)],
+                'issues' => [],
+                'recommendations' => [],
+            ],
+            'completed_at' => now(),
+        ])->save();
+
+        return $insight;
+    }
+
     private function createClientWithTemplate(?string $brandName = null): array
     {
         $owner = User::factory()->create();

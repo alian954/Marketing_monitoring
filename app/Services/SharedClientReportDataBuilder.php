@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Client;
+use App\Models\ClientMarketingInsight;
 use App\Models\ClientReportShare;
 use App\Models\Monitor;
 use App\Models\SocialEngagementTarget;
@@ -29,7 +30,8 @@ class SharedClientReportDataBuilder
      *     reportingCurrencyGroups: list<array<string, mixed>>,
      *     reportSections: list<string>,
      *     reportPeriod: array{from: string, to: string, label: string}|null,
-     *     comparisonPeriod: array{from: string, to: string, label: string}|null
+     *     comparisonPeriod: array{from: string, to: string, label: string}|null,
+     *     marketingInsight: ClientMarketingInsight|null
      * }
      */
     public function buildForToken(string $token): array
@@ -69,7 +71,8 @@ class SharedClientReportDataBuilder
      *     reportingCurrencyGroups: list<array<string, mixed>>,
      *     reportSections: list<string>,
      *     reportPeriod: array{from: string, to: string, label: string}|null,
-     *     comparisonPeriod: array{from: string, to: string, label: string}|null
+     *     comparisonPeriod: array{from: string, to: string, label: string}|null,
+     *     marketingInsight: ClientMarketingInsight|null
      * }
      */
     public function buildForShare(ClientReportShare $share): array
@@ -227,6 +230,10 @@ class SharedClientReportDataBuilder
             ];
         });
 
+        $marketingInsight = in_array(ClientReportShare::SECTION_AI_INSIGHT, $reportSections, true)
+            ? ClientMarketingInsight::latestCompletedWithin((int) $client->getKey(), $reportPeriod['from'] ?? null, $reportPeriod['to'] ?? null)
+            : null;
+
         return compact(
             'share',
             'client',
@@ -235,6 +242,7 @@ class SharedClientReportDataBuilder
             'reportSections',
             'reportPeriod',
             'comparisonPeriod',
+            'marketingInsight',
         );
     }
 

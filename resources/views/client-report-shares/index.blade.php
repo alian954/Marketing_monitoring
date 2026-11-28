@@ -267,6 +267,8 @@
                                         <strong>{{ $label }}</strong>
                                         @if ($section === \App\Models\ClientReportShare::SECTION_ESTIMATED_PROFITABILITY)
                                             <small>僅在資料完整時顯示</small>
+                                        @elseif ($section === \App\Models\ClientReportShare::SECTION_AI_INSIGHT)
+                                            <small>顯示報表期間內最新的 AI 摘要，請先在跨平台總覽確認內容</small>
                                         @endif
                                     </span>
                                 </label>
