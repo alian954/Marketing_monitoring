@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\ProductEntitlementService;
 use Database\Factories\OrganizationFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
@@ -108,14 +109,38 @@ class Organization extends Model
         return $this->client_limit === null || $this->clientUsageCount() < $this->client_limit;
     }
 
+    /**
+     * The monitor quota in effect: the subscribed plan's limit once entitlements are enforced, otherwise the legacy column.
+     */
+    public function monitorLimit(): ?int
+    {
+        return $this->enforcesEntitlements()
+            ? app(ProductEntitlementService::class)->resolve($this, 'website-monitoring', 'monitoring.targets')->limitValue
+            : $this->monitor_limit;
+    }
+
+    /**
+     * The campaign quota in effect: the subscribed plan's limit once entitlements are enforced, otherwise the legacy column.
+     */
+    public function campaignLimit(): ?int
+    {
+        return $this->enforcesEntitlements()
+            ? app(ProductEntitlementService::class)->resolve($this, 'marketing-insights', 'marketing.social_posts')->limitValue
+            : $this->campaign_limit;
+    }
+
     public function hasAvailableMonitor(): bool
     {
-        return $this->monitor_limit === null || $this->monitorUsageCount() < $this->monitor_limit;
+        $monitorLimit = $this->monitorLimit();
+
+        return $monitorLimit === null || $this->monitorUsageCount() < $monitorLimit;
     }
 
     public function hasAvailableCampaign(): bool
     {
-        return $this->campaign_limit === null || $this->campaignUsageCount() < $this->campaign_limit;
+        $campaignLimit = $this->campaignLimit();
+
+        return $campaignLimit === null || $this->campaignUsageCount() < $campaignLimit;
     }
 
     /** @return Builder<Organization> */

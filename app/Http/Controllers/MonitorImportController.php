@@ -712,6 +712,7 @@ class MonitorImportController extends Controller
                 ->lockForUpdate()
                 ->first();
             $currentMonitorCount = $organization?->monitorUsageCount() ?? 0;
+            $monitorLimit = $organization?->monitorLimit();
             $added = 0;
             $skipped = 0;
             $quotaSkipped = 0;
@@ -729,7 +730,7 @@ class MonitorImportController extends Controller
                     continue;
                 }
 
-                if ($organization?->monitor_limit !== null && $currentMonitorCount >= $organization->monitor_limit) {
+                if ($monitorLimit !== null && $currentMonitorCount >= $monitorLimit) {
                     $quotaSkipped++;
 
                     continue;
@@ -799,11 +800,13 @@ class MonitorImportController extends Controller
         abort_unless($user instanceof User, 401);
         $organization = Organization::query()->where('owner_user_id', $user->workspaceOwnerId())->first();
 
-        if ($organization?->monitor_limit === null) {
+        $monitorLimit = $organization?->monitorLimit();
+
+        if ($monitorLimit === null) {
             return $eligibleCount;
         }
 
-        return min($eligibleCount, max(0, $organization->monitor_limit - $organization->monitorUsageCount()));
+        return min($eligibleCount, max(0, $monitorLimit - $organization->monitorUsageCount()));
     }
 
     private function validateUrl(string $url): string

@@ -25,6 +25,8 @@ use App\Services\ProductRegistry;
 use App\Services\RunScheduler;
 use Database\Seeders\ProductCatalogSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 use Tests\TestCase;
@@ -206,6 +208,84 @@ class ProductEntitlementEnforcementTest extends TestCase
         $monitor->forceFill(['user_id' => $owner->id])->save();
 
         return $monitor;
+    }
+
+    public function test_enforced_organization_uses_the_plan_monitor_limit_instead_of_the_legacy_column(): void
+    {
+        Config::set('monitoring.transport', 'fixture');
+        $owner = User::factory()->create();
+        $organization = Organization::factory()->for($owner, 'owner')->create([
+            'monitor_limit' => 10,
+            'entitlements_enforced_at' => now(),
+        ]);
+        $this->subscribe($organization, 'website-monitoring', 'monitoring.targets');
+        PlanEntitlement::query()->where('feature_key', 'monitoring.targets')->update(['limit_value' => 1]);
+        $client = Client::ensureDefaultFor($owner);
+        $this->actingAs($owner);
+        Monitor::factory()->create([
+            'client_id' => $client->id,
+            'url' => 'https://fixture.test/existing',
+            'url_hash' => Monitor::fingerprintUrl('https://fixture.test/existing'),
+        ]);
+
+        $this->assertSame(1, $organization->fresh()->monitorLimit());
+
+        $this->actingAs($owner)
+            ->from(route('monitors.create'))
+            ->post(route('monitors.store'), ['name' => '超額網站', 'url' => 'https://fixture.test/extra', 'label' => ''])
+            ->assertSessionHasErrors(['name' => '此組織已達監測項目上限，請聯絡平台管理員調整方案。']);
+
+        $csv = "name,url,label\nCSV 監測,https://fixture.test/csv,qa\n";
+        $preview = $this->post(route('monitors.import.preview'), [
+            'csv_file' => UploadedFile::fake()->createWithContent('monitors.csv', $csv),
+        ])->assertOk()->assertViewHas('importableCount', 0);
+
+        $this->post(route('monitors.import.commit'), ['preview_token' => $preview->viewData('previewToken')])
+            ->assertSessionHas('status', '已匯入 0 個監測項目；略過 0 筆無效或重複資料。因達監測項目上限，另略過 1 筆。');
+
+        $this->assertDatabaseCount('monitors', 1);
+    }
+
+    public function test_enforced_plan_without_a_limit_is_unlimited_even_when_the_legacy_column_is_lower(): void
+    {
+        Config::set('monitoring.transport', 'fixture');
+        $owner = User::factory()->create();
+        $organization = Organization::factory()->for($owner, 'owner')->create([
+            'monitor_limit' => 1,
+            'campaign_limit' => 1,
+            'entitlements_enforced_at' => now(),
+        ]);
+        $this->subscribe($organization, 'website-monitoring', 'monitoring.targets');
+        $client = Client::ensureDefaultFor($owner);
+        $this->actingAs($owner);
+        Monitor::factory()->create([
+            'client_id' => $client->id,
+            'url' => 'https://fixture.test/existing',
+            'url_hash' => Monitor::fingerprintUrl('https://fixture.test/existing'),
+        ]);
+
+        $this->assertNull($organization->fresh()->monitorLimit());
+        $this->assertNull($organization->fresh()->campaignLimit());
+
+        $this->actingAs($owner)
+            ->post(route('monitors.store'), ['name' => '第二個網站', 'url' => 'https://fixture.test/second', 'label' => ''])
+            ->assertSessionHasNoErrors();
+
+        $this->assertDatabaseCount('monitors', 2);
+    }
+
+    public function test_enforced_organization_uses_the_plan_campaign_limit(): void
+    {
+        $owner = User::factory()->create();
+        $organization = Organization::factory()->for($owner, 'owner')->create([
+            'campaign_limit' => null,
+            'entitlements_enforced_at' => now(),
+        ]);
+        $this->subscribe($organization, 'marketing-insights', 'marketing.social_posts');
+        PlanEntitlement::query()->where('feature_key', 'marketing.social_posts')->update(['limit_value' => 2]);
+
+        $this->assertSame(2, $organization->fresh()->campaignLimit());
+        $this->assertTrue($organization->fresh()->hasAvailableCampaign());
     }
 
     private function subscribe(Organization $organization, string $productCode, string ...$featureKeys): void

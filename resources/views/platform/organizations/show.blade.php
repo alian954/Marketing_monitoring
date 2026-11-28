@@ -80,12 +80,12 @@
         <article class="stat-card">
             <span class="stat-label">監測項目</span>
             <strong class="stat-value">{{ number_format($monitorCount) }}</strong>
-            <p class="stat-hint">上限 {{ $formatLimit($organization->monitor_limit) }}</p>
+            <p class="stat-hint">上限 {{ $formatLimit($organization->monitorLimit()) }}@if($organization->enforcesEntitlements())（依訂閱方案）@endif</p>
         </article>
         <article class="stat-card">
             <span class="stat-label">活動目標</span>
             <strong class="stat-value">{{ number_format($campaignCount) }}</strong>
-            <p class="stat-hint">上限 {{ $formatLimit($organization->campaign_limit) }}</p>
+            <p class="stat-hint">上限 {{ $formatLimit($organization->campaignLimit()) }}@if($organization->enforcesEntitlements())（依訂閱方案）@endif</p>
         </article>
         <article class="stat-card">
             <span class="stat-label">未結事件</span>

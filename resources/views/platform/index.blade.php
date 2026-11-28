@@ -194,8 +194,10 @@
                                     @endif
                                 </td>
                                 <td class="numeric">{{ number_format($row['client_count']) }} / {{ $organization->client_limit === null ? '不限' : number_format($organization->client_limit) }}</td>
-                                <td class="numeric">{{ number_format($row['monitor_count']) }} / {{ $organization->monitor_limit === null ? '不限' : number_format($organization->monitor_limit) }}</td>
-                                <td class="numeric">{{ number_format($row['campaign_count']) }} / {{ $organization->campaign_limit === null ? '不限' : number_format($organization->campaign_limit) }}</td>
+                                @php($effectiveMonitorLimit = $organization->monitorLimit())
+                                @php($effectiveCampaignLimit = $organization->campaignLimit())
+                                <td class="numeric">{{ number_format($row['monitor_count']) }} / {{ $effectiveMonitorLimit === null ? '不限' : number_format($effectiveMonitorLimit) }}</td>
+                                <td class="numeric">{{ number_format($row['campaign_count']) }} / {{ $effectiveCampaignLimit === null ? '不限' : number_format($effectiveCampaignLimit) }}</td>
                                 <td class="numeric">{{ number_format($row['incident_count']) }}</td>
                                 <td>
                                     <label class="sr-only" for="organization-subscription-{{ $organization->id }}">{{ $organization->name }}訂閱到期日</label>
