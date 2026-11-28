@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Client;
 use App\Models\ClientReportSchedule;
+use App\Services\AppLocale;
 use App\Services\NotificationEmailRecipientParser;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
@@ -23,6 +24,7 @@ class ClientReportScheduleController extends Controller
             'template_id' => $request->input('template_id'),
             'frequency' => $request->input('frequency'),
             'recipients' => $recipients,
+            'locale' => $request->input('locale', AppLocale::DEFAULT),
         ], [
             'template_id' => [
                 'required',
@@ -32,6 +34,7 @@ class ClientReportScheduleController extends Controller
             'frequency' => ['required', 'string', Rule::in(array_keys(ClientReportSchedule::FREQUENCY_LABELS))],
             'recipients' => ['required', 'array', 'min:1', 'max:'.ClientReportSchedule::MAX_RECIPIENTS],
             'recipients.*' => ['required', 'string', 'email', 'max:254'],
+            'locale' => ['required', 'string', Rule::in(AppLocale::codes())],
         ], [
             'template_id.required' => '請選擇要寄送的報表樣板。',
             'template_id.integer' => '報表樣板選取格式無效。',
@@ -43,13 +46,14 @@ class ClientReportScheduleController extends Controller
             'recipients.max' => '最多可設定 '.ClientReportSchedule::MAX_RECIPIENTS.' 個收件信箱。',
             'recipients.*.email' => '每個收件信箱都必須是有效電子郵件地址。',
             'recipients.*.max' => '單一收件信箱不得超過 254 個字元。',
+            'locale.*' => '請選擇報表語言。',
         ]);
 
         if ($validator->fails()) {
             return redirect()
                 ->route('clients.report-shares.index', $client)
                 ->withErrors($validator, 'reportSchedule')
-                ->withInput($request->only(['template_id', 'frequency', 'recipients']));
+                ->withInput($request->only(['template_id', 'frequency', 'recipients', 'locale']));
         }
 
         $validated = $validator->validated();
@@ -58,6 +62,7 @@ class ClientReportScheduleController extends Controller
             'client_report_template_id' => (int) $validated['template_id'],
             'frequency' => $validated['frequency'],
             'recipients' => implode("\n", $validated['recipients']),
+            'locale' => $validated['locale'],
             'next_run_on' => ClientReportSchedule::nextRunAfter($validated['frequency'], CarbonImmutable::now())->toDateString(),
         ]);
 

@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AccountLocaleController;
 use App\Http\Controllers\ApiTokenController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\ClientAdPlatformImportController;
@@ -629,6 +630,7 @@ Route::middleware(['auth', EnsureCustomerAccount::class, EnsureOrganizationActiv
     });
     Route::get('/account/password', [AuthController::class, 'editPassword'])->name('account.password.edit');
     Route::put('/account/password', [AuthController::class, 'updatePassword'])->name('account.password.update');
+    Route::put('/account/locale', [AccountLocaleController::class, 'update'])->name('account.locale.update');
     Route::post('/account/two-factor', [TwoFactorSettingsController::class, 'enable'])->middleware('throttle:10,1')->name('account.two-factor.enable');
     Route::post('/account/two-factor/confirm', [TwoFactorSettingsController::class, 'confirm'])->middleware('throttle:10,1')->name('account.two-factor.confirm');
     Route::post('/account/two-factor/recovery-codes', [TwoFactorSettingsController::class, 'regenerateRecoveryCodes'])->middleware('throttle:10,1')->name('account.two-factor.recovery-codes');

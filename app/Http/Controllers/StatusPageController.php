@@ -7,6 +7,7 @@ use App\Models\Incident;
 use App\Models\MaintenanceWindow;
 use App\Models\Monitor;
 use App\Models\StatusPage;
+use App\Services\AppLocale;
 use App\Services\MonitorAvailabilityCalculator;
 use App\Services\ProductEntitlementService;
 use Carbon\CarbonImmutable;
@@ -18,6 +19,7 @@ use Illuminate\Http\Response;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
@@ -71,6 +73,7 @@ class StatusPageController extends Controller
             'title' => ['required', 'string', 'max:120'],
             'is_published' => ['required', 'boolean'],
             'rotate_public_link' => ['nullable', 'boolean'],
+            'locale' => ['sometimes', 'required', 'string', Rule::in(AppLocale::codes())],
         ]);
         $shouldPublish = (bool) $validated['is_published'];
 
@@ -89,6 +92,7 @@ class StatusPageController extends Controller
                     'public_token' => $token,
                     'public_token_hash' => hash('sha256', $token),
                     'is_published' => false,
+                    'locale' => $validated['locale'] ?? AppLocale::DEFAULT,
                 ],
             );
             $statusPage = StatusPage::query()->whereKey($statusPage->id)->lockForUpdate()->firstOrFail();
@@ -97,6 +101,10 @@ class StatusPageController extends Controller
                 'title' => $validated['title'],
                 'is_published' => $shouldPublish,
             ];
+
+            if (isset($validated['locale'])) {
+                $values['locale'] = $validated['locale'];
+            }
 
             if (($validated['rotate_public_link'] ?? false) === true || ($validated['rotate_public_link'] ?? null) === '1') {
                 $nextToken = Str::random(64);
@@ -149,6 +157,7 @@ class StatusPageController extends Controller
             app(ProductEntitlementService::class)->ownerHasFeature((int) $statusPage->user_id, 'website-monitoring', 'monitoring.status_pages'),
             404,
         );
+        app()->setLocale(AppLocale::normalize($statusPage->locale));
         $monitors = Monitor::query()
             ->where('public_status', true)
             ->where('user_id', $statusPage->user_id)
@@ -245,7 +254,7 @@ class StatusPageController extends Controller
                 }
 
                 $publicOccurrences->push([
-                    'monitor_name' => $monitorNames->get((int) $maintenanceWindow->monitor_id, '公開服務'),
+                    'monitor_name' => $monitorNames->get((int) $maintenanceWindow->monitor_id, __('公開服務')),
                     'state' => $occurrence['starts_at']->lessThanOrEqualTo($asOf) ? 'active' : 'upcoming',
                     'starts_at' => $occurrence['starts_at'],
                     'ends_at' => $occurrence['ends_at'],
@@ -414,8 +423,13 @@ class StatusPageController extends Controller
                     ? 'unknown'
                     : ($daySuccessRate >= 100 ? 'healthy' : ($daySuccessful === 0 ? 'issue' : 'warning'));
                 $accessibleLabel = $daySuccessRate === null
-                    ? $day['date'].' 台灣時間：沒有可判定的排程檢查。'
-                    : $day['date'].' 台灣時間：成功 '.$daySuccessful.'／'.$dayTotal.' 次，成功率 '.number_format($daySuccessRate, 2).'%。';
+                    ? __(':date 台灣時間：沒有可判定的排程檢查。', ['date' => $day['date']])
+                    : __(':date 台灣時間：成功 :successful／:total 次，成功率 :rate%。', [
+                        'date' => $day['date'],
+                        'successful' => $daySuccessful,
+                        'total' => $dayTotal,
+                        'rate' => number_format($daySuccessRate, 2),
+                    ]);
 
                 $dailyChecks[] = [
                     ...$day,

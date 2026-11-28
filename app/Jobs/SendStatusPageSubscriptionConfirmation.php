@@ -4,6 +4,7 @@ namespace App\Jobs;
 
 use App\Mail\StatusPageSubscriptionConfirmation;
 use App\Models\StatusPageSubscription;
+use App\Services\AppLocale;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\Mail;
@@ -48,7 +49,7 @@ class SendStatusPageSubscriptionConfirmation implements ShouldQueue
             'token' => $subscription->confirmation_token,
         ]);
 
-        Mail::to($subscription->email)->send(new StatusPageSubscriptionConfirmation(
+        Mail::to($subscription->email)->locale(AppLocale::normalize($subscription->statusPage->locale))->send(new StatusPageSubscriptionConfirmation(
             $subscription->statusPage->title,
             $confirmationUrl,
             $subscription->confirmation_expires_at->toDateTimeImmutable(),

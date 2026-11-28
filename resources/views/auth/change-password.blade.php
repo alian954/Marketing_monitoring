@@ -1,21 +1,21 @@
 @extends('layouts.app')
 
-@section('title', '帳戶安全')
+@section('title', __('帳戶安全'))
 
 @section('content')
     <div class="page-heading">
         <div class="heading-copy">
-            <p class="eyebrow">帳戶安全</p>
-            <h1 class="page-title">登入密碼與雙因素驗證</h1>
-            <p class="page-description">更新登入密碼，或啟用驗證器 App 的第二道登入驗證。</p>
+            <p class="eyebrow">{{ __('帳戶安全') }}</p>
+            <h1 class="page-title">{{ __('登入密碼與雙因素驗證') }}</h1>
+            <p class="page-description">{{ __('更新登入密碼，或啟用驗證器 App 的第二道登入驗證。') }}</p>
         </div>
     </div>
 
     <section class="panel" aria-labelledby="change-password-title">
         <div class="panel-header">
             <div>
-                <h2 id="change-password-title" class="panel-title">更新密碼</h2>
-                <p class="panel-description">新密碼需為 12 至 200 個字元，且需與目前密碼不同。</p>
+                <h2 id="change-password-title" class="panel-title">{{ __('更新密碼') }}</h2>
+                <p class="panel-description">{{ __('新密碼需為 12 至 200 個字元，且需與目前密碼不同。') }}</p>
             </div>
         </div>
 
@@ -25,7 +25,7 @@
                 @method('PUT')
                 <div class="form-grid">
                     <div class="field-group">
-                        <label class="field-label" for="current_password">目前密碼</label>
+                        <label class="field-label" for="current_password">{{ __('目前密碼') }}</label>
                         <input
                             class="field-input @error('current_password') is-invalid @enderror"
                             id="current_password"
@@ -42,8 +42,8 @@
                     </div>
 
                     <div class="field-group">
-                        <label class="field-label" for="password">新密碼</label>
-                        <p id="password-help" class="field-help">至少 12 個字元，且需與目前密碼不同。</p>
+                        <label class="field-label" for="password">{{ __('新密碼') }}</label>
+                        <p id="password-help" class="field-help">{{ __('至少 12 個字元，且需與目前密碼不同。') }}</p>
                         <input
                             class="field-input @error('password') is-invalid @enderror"
                             id="password"
@@ -61,7 +61,7 @@
                     </div>
 
                     <div class="field-group">
-                        <label class="field-label" for="password_confirmation">再次輸入新密碼</label>
+                        <label class="field-label" for="password_confirmation">{{ __('再次輸入新密碼') }}</label>
                         <input
                             class="field-input @error('password') is-invalid @enderror"
                             id="password_confirmation"
@@ -80,7 +80,40 @@
                 </div>
 
                 <div class="form-actions">
-                    <button class="button button-primary" type="submit">儲存新密碼</button>
+                    <button class="button button-primary" type="submit">{{ __('儲存新密碼') }}</button>
+                </div>
+            </form>
+        </div>
+    </section>
+
+    <section class="panel spaced-top" aria-labelledby="account-locale-title">
+        <div class="panel-header">
+            <div>
+                <h2 id="account-locale-title" class="panel-title">{{ __('介面語言') }}</h2>
+                <p class="panel-description">{{ __('只影響你自己看到的介面與寄給你的通知。給客戶的分享報表與狀態頁語言，請在各自的設定中選擇。') }}</p>
+            </div>
+        </div>
+
+        <div class="panel-body">
+            <form action="{{ route('account.locale.update') }}" method="POST" aria-labelledby="account-locale-title">
+                @csrf
+                @method('PUT')
+                <div class="form-grid">
+                    <div class="field-group">
+                        <label class="field-label" for="account-locale">{{ __('語言') }}</label>
+                        <select class="field-select @error('locale') is-invalid @enderror" id="account-locale" name="locale" @if ($errors->has('locale')) aria-invalid="true" aria-describedby="account-locale-error" @endif>
+                            @foreach (\App\Services\AppLocale::LABELS as $localeCode => $localeLabel)
+                                <option value="{{ $localeCode }}" lang="{{ \App\Services\AppLocale::htmlLang($localeCode) }}" @selected(app()->getLocale() === $localeCode)>{{ $localeLabel }}</option>
+                            @endforeach
+                        </select>
+                        @error('locale')
+                            <p id="account-locale-error" class="field-error">{{ $message }}</p>
+                        @enderror
+                    </div>
+                </div>
+
+                <div class="form-actions">
+                    <button class="button button-primary" type="submit">{{ __('儲存語言') }}</button>
                 </div>
             </form>
         </div>

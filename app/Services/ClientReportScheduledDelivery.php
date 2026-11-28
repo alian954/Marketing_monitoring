@@ -72,7 +72,8 @@ class ClientReportScheduledDelivery
         }
 
         $periodLabel = $period['from']->format('Y/n/j').'–'.$period['to']->format('Y/n/j');
-        $reportTitle = $schedule->frequency === ClientReportSchedule::FREQUENCY_MONTHLY ? '月報' : '週報';
+        $locale = AppLocale::normalize($schedule->locale);
+        $reportTitle = __($schedule->frequency === ClientReportSchedule::FREQUENCY_MONTHLY ? '月報' : '週報', [], $locale);
         $share = null;
 
         try {
@@ -87,13 +88,14 @@ class ClientReportScheduledDelivery
                 'report_ends_on' => $period['to']->toDateString(),
                 'compare_previous_period' => $template->compare_previous_period,
                 'expires_at' => now()->addDays($schedule->frequency === ClientReportSchedule::FREQUENCY_MONTHLY ? 90 : 30),
+                'locale' => $locale,
             ]);
             $snapshot = $this->snapshotRecorder->record($share, null);
             $insight = in_array(ClientReportShare::SECTION_AI_INSIGHT, $share->selectedReportSections(), true)
                 ? ClientMarketingInsight::latestCompletedWithin((int) $client->getKey(), $period['from']->toDateString(), $period['to']->toDateString())
                 : null;
 
-            Mail::to($schedule->recipientList())->send(new ClientReportDelivered(
+            Mail::to($schedule->recipientList())->locale($locale)->send(new ClientReportDelivered(
                 brandName: $template->report_brand_name ?? (string) config('app.name'),
                 clientName: $client->name,
                 reportTitle: $reportTitle,

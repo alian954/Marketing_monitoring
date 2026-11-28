@@ -35,7 +35,8 @@ class StatusPageSubscriptionDispatcher
             ->whereNotNull('email')
             ->orderBy('id')
             ->get();
-        $eventLabel = $eventType === 'opened' ? '服務異常' : '服務恢復';
+        $locale = AppLocale::normalize($statusPage->locale);
+        $eventLabel = __($eventType === 'opened' ? '服務異常' : '服務恢復', [], $locale);
         $outboxEventType = $eventType === 'opened'
             ? NotificationOutbox::EVENT_TYPE_STATUS_OPENED
             : NotificationOutbox::EVENT_TYPE_STATUS_RECOVERED;
@@ -48,10 +49,10 @@ class StatusPageSubscriptionDispatcher
             $subject = mb_substr('['.$statusPage->title.'] '.$monitor->name.' '.$eventLabel, 0, 180);
             $body = implode("\n", [
                 $statusPage->title,
-                $monitor->name.'：'.$eventLabel,
-                '更新時間（UTC）：'.now()->utc()->toIso8601String(),
-                '查看公開狀態頁：'.route('status-pages.public', ['token' => $statusPage->public_token]),
-                '取消訂閱：'.$unsubscribeUrl,
+                __(':monitor：:event', ['monitor' => $monitor->name, 'event' => $eventLabel], $locale),
+                __('更新時間（UTC）：:time', ['time' => now()->utc()->toIso8601String()], $locale),
+                __('查看公開狀態頁：:url', ['url' => route('status-pages.public', ['token' => $statusPage->public_token])], $locale),
+                __('取消訂閱：:url', ['url' => $unsubscribeUrl], $locale),
             ]);
             $eventKey = hash('sha256', implode(':', [
                 'status-page-subscription',

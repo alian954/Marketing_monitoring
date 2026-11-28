@@ -22,7 +22,7 @@ class StatusPageSubscriptionConfirmation extends Mailable
     public function envelope(): Envelope
     {
         return new Envelope(
-            subject: '['.config('app.name').'] 確認狀態頁更新訂閱',
+            subject: __('[:app] 確認狀態頁更新訂閱', ['app' => config('app.name')]),
         );
     }
 

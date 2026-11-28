@@ -22,6 +22,8 @@ abstract class TestCase extends BaseTestCase
         parent::setUp();
 
         $this->withoutVite();
+        // Symfony's test requests default to an English Accept-Language; most suites assert the default Chinese UI.
+        $this->withHeader('Accept-Language', 'zh-TW');
         Http::preventStrayRequests();
         Sleep::fake(syncWithCarbon: true);
     }

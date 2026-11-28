@@ -4,7 +4,9 @@ namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
 use App\Notifications\PasswordResetNotification;
+use App\Services\AppLocale;
 use Database\Factories\UserFactory;
+use Illuminate\Contracts\Translation\HasLocalePreference;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -14,9 +16,9 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Facades\DB;
 
-#[Fillable(['name', 'email', 'password'])]
+#[Fillable(['name', 'email', 'password', 'locale'])]
 #[Hidden(['password', 'remember_token', 'is_platform_admin', 'two_factor_secret', 'two_factor_recovery_codes', 'two_factor_last_used_step'])]
-class User extends Authenticatable
+class User extends Authenticatable implements HasLocalePreference
 {
     /** @var list<int>|null */
     private ?array $workspaceClientIdsCache = null;
@@ -359,6 +361,15 @@ class User extends Authenticatable
     public function googleSearchConsoleConnection(): HasOne
     {
         return $this->workspaceOwner()->hasOne(GoogleSearchConsoleConnection::class);
+    }
+
+    /**
+     * Mail and notifications sent to this user use their chosen interface language.
+     * Without a choice the current request's language applies.
+     */
+    public function preferredLocale(): ?string
+    {
+        return AppLocale::isSupported($this->locale) ? $this->locale : null;
     }
 
     /**

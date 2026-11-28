@@ -33,5 +33,5 @@
 @endphp
 
 <span class="badge badge-{{ $normalizedState }}">
-    {{ $labels[$normalizedState] ?? '未知' }}
+    {{ __($labels[$normalizedState] ?? '未知') }}
 </span>

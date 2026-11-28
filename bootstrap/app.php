@@ -2,6 +2,7 @@
 
 use App\Http\Middleware\AuthenticateApiToken;
 use App\Http\Middleware\IsolatePlatformConsole;
+use App\Http\Middleware\SetLocale;
 use App\Services\PlatformConsole;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -19,7 +20,7 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $isConsoleRequest = static fn (Request $request): bool => PlatformConsole::isConsoleRequest($request);
 
-        $middleware->web(prepend: [IsolatePlatformConsole::class]);
+        $middleware->web(prepend: [IsolatePlatformConsole::class], append: [SetLocale::class]);
         // Token authentication must run before route model binding so bound clients are workspace scoped.
         $middleware->api(prepend: [AuthenticateApiToken::class]);
         $middleware->prependToPriorityList(SubstituteBindings::class, AuthenticateApiToken::class);

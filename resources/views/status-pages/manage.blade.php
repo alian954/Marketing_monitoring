@@ -43,6 +43,8 @@
                         @error('title')<p id="title-error" class="field-error" role="alert">{{ $message }}</p>@enderror
                     </div>
 
+                    <x-locale-select id="status-page-locale" label="頁面語言" :selected="old('locale', $statusPage?->locale)" :error="$errors->first('locale') ?: null" help="公開狀態頁、訂閱確認信與事件通知信使用的語言。" />
+
                     <div class="field-group field-group-full">
                         <input type="hidden" name="is_published" value="0">
                         <label class="field-check" for="is_published">

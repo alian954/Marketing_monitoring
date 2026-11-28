@@ -29,7 +29,12 @@ class ClientReportDelivered extends Mailable
     public function envelope(): Envelope
     {
         return new Envelope(
-            subject: '['.$this->brandName.'] '.$this->clientName.'｜'.$this->reportTitle.' '.$this->periodLabel,
+            subject: __('[:brand] :client｜:title :period', [
+                'brand' => $this->brandName,
+                'client' => $this->clientName,
+                'title' => $this->reportTitle,
+                'period' => $this->periodLabel,
+            ]),
         );
     }
 

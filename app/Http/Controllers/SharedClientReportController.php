@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\AppLocale;
 use App\Services\SharedClientReportCsv;
 use App\Services\SharedClientReportDataBuilder;
 use Illuminate\Http\Response;
@@ -12,6 +13,7 @@ class SharedClientReportController extends Controller
     public function __invoke(string $token, SharedClientReportDataBuilder $reportDataBuilder): Response
     {
         $reportData = $reportDataBuilder->buildForToken($token);
+        app()->setLocale(AppLocale::normalize($reportData['share']->locale));
         $reportData['share']->load([
             'snapshots:id,client_report_share_id,created_by_user_id,report_sections,report_starts_on,report_ends_on,csv_sha256,created_at,updated_at',
         ]);
@@ -29,7 +31,9 @@ class SharedClientReportController extends Controller
         SharedClientReportCsv $csv,
     ): StreamedResponse {
         $reportData = $reportDataBuilder->buildForToken($token);
-        $response = response()->streamDownload(function () use ($csv, $reportData): void {
+        $locale = AppLocale::normalize($reportData['share']->locale);
+        $response = response()->streamDownload(function () use ($csv, $reportData, $locale): void {
+            app()->setLocale($locale);
             $stream = fopen('php://output', 'wb');
             $csv->write(
                 $reportData['client'],
@@ -39,7 +43,7 @@ class SharedClientReportController extends Controller
                 $reportData['reportSections'],
                 $reportData['reportPeriod'] === null
                     ? null
-                    : $reportData['reportPeriod']['from'].' 至 '.$reportData['reportPeriod']['to'],
+                    : SharedClientReportCsv::periodLabel($reportData['reportPeriod']['from'], $reportData['reportPeriod']['to']),
                 $reportData['comparisonPeriod']['label'] ?? null,
             );
             fclose($stream);

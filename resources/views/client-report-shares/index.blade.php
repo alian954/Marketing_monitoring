@@ -124,7 +124,7 @@
                         @foreach ($schedules as $schedule)
                             <tr>
                                 <th scope="row">{{ $schedule->template?->name ?? '已刪除樣板' }}</th>
-                                <td>{{ \App\Models\ClientReportSchedule::FREQUENCY_LABELS[$schedule->frequency] ?? $schedule->frequency }}</td>
+                                <td>{{ \App\Models\ClientReportSchedule::FREQUENCY_LABELS[$schedule->frequency] ?? $schedule->frequency }} <span class="secondary-text">{{ \App\Services\AppLocale::LABELS[$schedule->locale] ?? '' }}</span></td>
                                 <td>{{ implode('、', $schedule->recipientList()) }}</td>
                                 <td>
                                     @if ($schedule->isPaused())
@@ -196,6 +196,7 @@
                         </select>
                         @if ($scheduleErrors->has('frequency'))<p class="field-error" role="alert">{{ $scheduleErrors->first('frequency') }}</p>@endif
                     </div>
+                    <x-locale-select id="report-schedule-locale" :selected="old('locale')" :error="$scheduleErrors->first('locale') ?: null" help="報表 Email、線上報表與 CSV 附件使用的語言。AI 洞察內容維持原文。" />
                     <div class="field-group">
                         <label class="field-label" for="report-schedule-recipients">收件信箱</label>
                         <textarea class="field-textarea{{ $scheduleRecipientErrors->isNotEmpty() ? ' is-invalid' : '' }}" id="report-schedule-recipients" name="recipients" rows="3" required autocomplete="email" autocorrect="off" autocapitalize="none" spellcheck="false" aria-describedby="report-schedule-recipients-help">{{ old('recipients') }}</textarea>
@@ -245,6 +246,7 @@
                         </select>
                         @error('expires_in_days')<p id="report-share-expiry-error" class="field-error" role="alert">{{ $message }}</p>@enderror
                     </div>
+                    <x-locale-select id="report-share-locale" :selected="old('locale')" :error="$errors->first('locale') ?: null" help="客戶開啟分享頁與下載 CSV 時看到的語言。AI 洞察內容維持原文。" />
                     <div class="field-group">
                         <label class="field-label" for="report-share-from">報表開始日期</label>
                         <input class="field-input{{ $errors->has('from') ? ' is-invalid' : '' }}" id="report-share-from" name="from" type="date" value="{{ old('from', $reportPeriod['from']) }}" required @if ($errors->has('from')) aria-invalid="true" aria-describedby="report-share-period-help report-share-from-error" @else aria-describedby="report-share-period-help" @endif>
@@ -379,7 +381,7 @@
                                         <span class="secondary-text">含前期比較</span>
                                     @endif
                                 </td>
-                                <td>{{ $shareReportSectionLabels }}</td>
+                                <td>{{ $shareReportSectionLabels }} <span class="secondary-text">{{ \App\Services\AppLocale::LABELS[$share->locale] ?? '' }}</span></td>
                                 <td>{{ $shareStatus }}</td>
                                 <td>
                                     @unless (auth()->user()?->isReadOnlyWorkspaceMember())

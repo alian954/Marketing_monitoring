@@ -51,13 +51,13 @@ class TwoFactorChallengeController extends Controller
         $recoveryCode = trim((string) ($validated['recovery_code'] ?? ''));
 
         if ($code === '' && $recoveryCode === '') {
-            throw ValidationException::withMessages(['code' => '請輸入驗證器 App 顯示的 6 位數驗證碼，或一組復原碼。']);
+            throw ValidationException::withMessages(['code' => __('請輸入驗證器 App 顯示的 6 位數驗證碼，或一組復原碼。')]);
         }
 
         $key = 'two-factor-failed:'.$guardName.':'.$user->getKey().'|'.$request->ip();
 
         if (RateLimiter::tooManyAttempts($key, self::MAX_ATTEMPTS_PER_MINUTE)) {
-            throw ValidationException::withMessages(['code' => '驗證嘗試次數過多，請於一分鐘後再試。']);
+            throw ValidationException::withMessages(['code' => __('驗證嘗試次數過多，請於一分鐘後再試。')]);
         }
 
         $usedRecoveryCode = $code === '' && $this->authenticator->consumeRecoveryCode($user, $recoveryCode);
@@ -66,7 +66,7 @@ class TwoFactorChallengeController extends Controller
         if (! $passed) {
             RateLimiter::hit($key, 60);
             throw ValidationException::withMessages([
-                $code === '' ? 'recovery_code' : 'code' => $code === '' ? '復原碼不正確或已使用過。' : '驗證碼不正確或已使用過，請等待下一組驗證碼。',
+                $code === '' ? 'recovery_code' : 'code' => $code === '' ? __('復原碼不正確或已使用過。') : __('驗證碼不正確或已使用過，請等待下一組驗證碼。'),
             ]);
         }
 
@@ -75,7 +75,7 @@ class TwoFactorChallengeController extends Controller
         $this->loginChallenge->clear($request, $guardName);
 
         if (! $this->isConsole($request) && ($user->isPlatformAdmin() || ! $user->hasActiveOrganization())) {
-            throw ValidationException::withMessages(['code' => '所屬組織的訂閱已到期或已停用，登入功能已暫停。']);
+            throw ValidationException::withMessages(['code' => __('所屬組織的訂閱已到期或已停用，登入功能已暫停。')]);
         }
 
         if ($this->isConsole($request) && ! $user->isPlatformAdmin()) {
@@ -89,7 +89,7 @@ class TwoFactorChallengeController extends Controller
             : app(AuthController::class)->completeLogin($request);
 
         return $usedRecoveryCode
-            ? $response->with('status', '已使用一組復原碼登入，剩餘 '.$user->remainingTwoFactorRecoveryCodeCount().' 組。復原碼用完前請到帳戶安全重新產生。')
+            ? $response->with('status', __('已使用一組復原碼登入，剩餘 :count 組。復原碼用完前請到帳戶安全重新產生。', ['count' => $user->remainingTwoFactorRecoveryCodeCount()]))
             : $response;
     }
 
@@ -97,7 +97,7 @@ class TwoFactorChallengeController extends Controller
     {
         return redirect()
             ->route($this->isConsole($request) ? 'platform.login' : 'login')
-            ->with('status', '登入驗證已逾時或尚未輸入密碼，請重新登入。');
+            ->with('status', __('登入驗證已逾時或尚未輸入密碼，請重新登入。'));
     }
 
     private function isConsole(Request $request): bool

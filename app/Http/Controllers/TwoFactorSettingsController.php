@@ -60,7 +60,7 @@ class TwoFactorSettingsController extends Controller
         $user = $this->user($request);
 
         if ($user->hasTwoFactorEnabled()) {
-            return $this->back($request)->with('status', '雙因素驗證已經啟用。');
+            return $this->back($request)->with('status', __('雙因素驗證已經啟用。'));
         }
 
         $user->forceFill([
@@ -70,7 +70,7 @@ class TwoFactorSettingsController extends Controller
             'two_factor_last_used_step' => null,
         ])->save();
 
-        return $this->back($request)->with('status', '請用驗證器 App 加入帳戶，再輸入 App 顯示的驗證碼完成啟用。');
+        return $this->back($request)->with('status', __('請用驗證器 App 加入帳戶，再輸入 App 顯示的驗證碼完成啟用。'));
     }
 
     public function confirm(Request $request): RedirectResponse
@@ -78,16 +78,16 @@ class TwoFactorSettingsController extends Controller
         $validated = $request->validate([
             'code' => ['required', 'string', 'max:20'],
         ], [
-            'code.required' => '請輸入驗證器 App 顯示的 6 位數驗證碼。',
+            'code.required' => __('請輸入驗證器 App 顯示的 6 位數驗證碼。'),
         ]);
         $user = $this->user($request);
 
         if ($user->hasTwoFactorEnabled()) {
-            return $this->back($request)->with('status', '雙因素驗證已經啟用。');
+            return $this->back($request)->with('status', __('雙因素驗證已經啟用。'));
         }
 
         if (! $this->authenticator->verifyAndConsumeCode($user, $validated['code'])) {
-            throw ValidationException::withMessages(['code' => '驗證碼不正確，請確認手機時間正確後再試一次。']);
+            throw ValidationException::withMessages(['code' => __('驗證碼不正確，請確認手機時間正確後再試一次。')]);
         }
 
         $recoveryCodes = $this->authenticator->generateRecoveryCodes();
@@ -99,7 +99,7 @@ class TwoFactorSettingsController extends Controller
         $this->auditLogger->record(PlatformAuditAction::TwoFactorEnabled, $user, actor: $user);
 
         return $this->back($request)
-            ->with('status', '已啟用雙因素驗證。其他裝置的「保持登入」已失效，下次登入需輸入驗證碼。')
+            ->with('status', __('已啟用雙因素驗證。其他裝置的「保持登入」已失效，下次登入需輸入驗證碼。'))
             ->with(self::RECOVERY_CODES_SESSION_KEY, $recoveryCodes);
     }
 
@@ -109,7 +109,7 @@ class TwoFactorSettingsController extends Controller
         $user = $this->user($request);
 
         if (! $user->hasTwoFactorEnabled()) {
-            return $this->back($request)->with('status', '請先啟用雙因素驗證。');
+            return $this->back($request)->with('status', __('請先啟用雙因素驗證。'));
         }
 
         $recoveryCodes = $this->authenticator->generateRecoveryCodes();
@@ -117,7 +117,7 @@ class TwoFactorSettingsController extends Controller
         $this->auditLogger->record(PlatformAuditAction::TwoFactorRecoveryCodesRegenerated, $user, actor: $user);
 
         return $this->back($request)
-            ->with('status', '已產生新的復原碼，舊的復原碼已失效。')
+            ->with('status', __('已產生新的復原碼，舊的復原碼已失效。'))
             ->with(self::RECOVERY_CODES_SESSION_KEY, $recoveryCodes);
     }
 
@@ -138,7 +138,7 @@ class TwoFactorSettingsController extends Controller
             $this->auditLogger->record(PlatformAuditAction::TwoFactorDisabled, $user, actor: $user);
         }
 
-        return $this->back($request)->with('status', $wasEnabled ? '已停用雙因素驗證。' : '已取消雙因素驗證設定。');
+        return $this->back($request)->with('status', $wasEnabled ? __('已停用雙因素驗證。') : __('已取消雙因素驗證設定。'));
     }
 
     private function validateCurrentPassword(Request $request): void
@@ -146,8 +146,8 @@ class TwoFactorSettingsController extends Controller
         $request->validate([
             'current_password' => ['required', 'string', 'max:200', 'current_password:'.$this->guardName($request)],
         ], [
-            'current_password.required' => '請輸入目前密碼。',
-            'current_password.current_password' => '目前密碼不正確。',
+            'current_password.required' => __('請輸入目前密碼。'),
+            'current_password.current_password' => __('目前密碼不正確。'),
         ]);
     }
 

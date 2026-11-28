@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Client;
 use App\Models\ClientReportShare;
+use App\Services\AppLocale;
 use App\Services\ClientPortfolioReportingPeriod;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
@@ -94,6 +95,7 @@ class ClientReportShareController extends Controller
             ],
             'report_sections' => ['sometimes', 'required', 'array', 'list', 'min:1'],
             'report_sections.*' => ['required', 'string', 'distinct', Rule::in(array_keys(ClientReportShare::REPORT_SECTION_LABELS))],
+            'locale' => ['sometimes', 'required', 'string', Rule::in(AppLocale::codes())],
         ], [
             'name.required' => '請輸入分享連結名稱。',
             'name.max' => '分享連結名稱不可超過 80 個字元。',
@@ -120,6 +122,7 @@ class ClientReportShareController extends Controller
             'report_sections.min' => '請至少選擇一個報表區塊。',
             'report_sections.*.in' => '所選報表區塊無效。',
             'report_sections.*.distinct' => '同一報表區塊不可重複選取。',
+            'locale.*' => '請選擇報表語言。',
         ]);
         $validator->after(function ($validator): void {
             if ($validator->errors()->isNotEmpty()) {
@@ -171,6 +174,7 @@ class ClientReportShareController extends Controller
             'report_ends_on' => $validated['to'],
             'compare_previous_period' => in_array($validated['compare_previous_period'] ?? false, [true, 1, '1'], true),
             'expires_at' => now()->addDays((int) $validated['expires_in_days']),
+            'locale' => $validated['locale'] ?? AppLocale::DEFAULT,
         ]);
 
         return redirect()

@@ -6,6 +6,7 @@ use App\Jobs\SendStatusPageSubscriptionConfirmation;
 use App\Models\NotificationOutbox;
 use App\Models\StatusPage;
 use App\Models\StatusPageSubscription;
+use App\Services\AppLocale;
 use App\Services\ProductEntitlementService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -19,6 +20,7 @@ class StatusPageSubscriptionController extends Controller
     public function subscribe(Request $request, string $token): RedirectResponse
     {
         $statusPage = $this->publishedStatusPage($token);
+        $this->useStatusPageLocale($statusPage);
         $publicPageUrl = route('status-pages.public', ['token' => $token]);
 
         if (trim((string) $request->input('website')) !== '') {
@@ -29,9 +31,9 @@ class StatusPageSubscriptionController extends Controller
             'email' => ['required', 'string', 'email:rfc', 'max:254'],
             'website' => ['nullable', 'string', 'max:254'],
         ], [
-            'email.required' => '請輸入電子郵件地址。',
-            'email.email' => '請輸入有效的電子郵件地址。',
-            'email.max' => '電子郵件地址不得超過 254 個字元。',
+            'email.required' => __('請輸入電子郵件地址。'),
+            'email.email' => __('請輸入有效的電子郵件地址。'),
+            'email.max' => __('電子郵件地址不得超過 254 個字元。'),
         ]);
         $email = trim($validated['email']);
         $emailHash = hash_hmac('sha256', mb_strtolower($email), (string) config('app.key'));
@@ -76,6 +78,7 @@ class StatusPageSubscriptionController extends Controller
 
     public function showConfirmation(Request $request, StatusPageSubscription $subscription): Response
     {
+        $this->useStatusPageLocale($subscription->statusPage);
         $confirmationToken = $request->query('token');
         $tokenMatches = $this->confirmationTokenMatches($subscription, $confirmationToken);
         $isConfirmed = $subscription->isActive() && $tokenMatches;
@@ -94,6 +97,7 @@ class StatusPageSubscriptionController extends Controller
 
     public function confirm(Request $request, StatusPageSubscription $subscription): Response
     {
+        $this->useStatusPageLocale($subscription->statusPage);
         $confirmationToken = $request->query('token');
         $updatedSubscription = DB::transaction(function () use ($subscription, $confirmationToken): ?StatusPageSubscription {
             $lockedSubscription = StatusPageSubscription::query()->lockForUpdate()->findOrFail($subscription->id);
@@ -132,6 +136,8 @@ class StatusPageSubscriptionController extends Controller
 
     public function showUnsubscribe(StatusPageSubscription $subscription): Response
     {
+        $this->useStatusPageLocale($subscription->statusPage);
+
         return response()
             ->view('status-pages.subscription-unsubscribe', [
                 'subscription' => $subscription,
@@ -143,6 +149,7 @@ class StatusPageSubscriptionController extends Controller
 
     public function unsubscribe(Request $request, StatusPageSubscription $subscription): RedirectResponse
     {
+        $this->useStatusPageLocale($subscription->statusPage);
         DB::transaction(function () use ($subscription): void {
             $lockedSubscription = StatusPageSubscription::query()->lockForUpdate()->findOrFail($subscription->id);
 
@@ -171,7 +178,7 @@ class StatusPageSubscriptionController extends Controller
 
         return redirect()->to(URL::signedRoute('status-page-subscriptions.unsubscribe', [
             'subscription' => $subscription->id,
-        ]))->with('status', '已取消訂閱；後續狀態更新不會再寄送。');
+        ]))->with('status', __('已取消訂閱；後續狀態更新不會再寄送。'));
     }
 
     private function publishedStatusPage(string $token): StatusPage
@@ -201,6 +208,16 @@ class StatusPageSubscriptionController extends Controller
 
     private function subscriptionRequestMessage(): string
     {
-        return '如果此信箱可接收更新，確認信很快會寄出；請在 24 小時內完成確認。';
+        return __('如果此信箱可接收更新，確認信很快會寄出；請在 24 小時內完成確認。');
+    }
+
+    /**
+     * Subscribers see pages in the language the status page owner chose, not their browser's.
+     */
+    private function useStatusPageLocale(?StatusPage $statusPage): void
+    {
+        if ($statusPage !== null) {
+            app()->setLocale(AppLocale::normalize($statusPage->locale));
+        }
     }
 }

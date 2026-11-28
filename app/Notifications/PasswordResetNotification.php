@@ -36,11 +36,11 @@ class PasswordResetNotification extends Notification
         ], false));
 
         return (new MailMessage)
-            ->subject('重設監測台密碼')
-            ->greeting('您好，'.$notifiable->name)
-            ->line('我們收到重設監測台帳戶密碼的要求。')
-            ->action('設定新密碼', $resetUrl)
-            ->line('此連結將於 '.config('auth.passwords.users.expire').' 分鐘後失效。')
-            ->line('如果您沒有提出這項要求，請忽略這封郵件；目前密碼不會變更。');
+            ->subject(__('重設監測台密碼'))
+            ->greeting(__('您好，:name', ['name' => $notifiable->name]))
+            ->line(__('我們收到重設監測台帳戶密碼的要求。'))
+            ->action(__('設定新密碼'), $resetUrl)
+            ->line(__('此連結將於 :minutes 分鐘後失效。', ['minutes' => config('auth.passwords.users.expire')]))
+            ->line(__('如果您沒有提出這項要求，請忽略這封郵件；目前密碼不會變更。'));
     }
 }

@@ -7,6 +7,7 @@ use App\Models\ClientReportShare;
 use App\Models\SocialEngagementTarget;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Lang;
 
 class SharedClientReportCsv
 {
@@ -45,6 +46,14 @@ class SharedClientReportCsv
     }
 
     /**
+     * The report period as written in the CSV, in the current locale.
+     */
+    public static function periodLabel(string $from, string $to): string
+    {
+        return __(':from 至 :to', ['from' => $from, 'to' => $to]);
+    }
+
+    /**
      * @param  Collection<int, array{target: SocialEngagementTarget, public_engagement: array<string, mixed>, marketing: array<string, mixed>, estimated_profitability?: array<string, mixed>}>  $campaignRows
      * @param  list<array<string, mixed>>  $reportingCurrencyGroups
      * @param  list<string>  $reportSections
@@ -65,7 +74,8 @@ class SharedClientReportCsv
             $campaignRow['marketing']['efficiency'] ?? [],
         ));
         $headers = $this->headers($reportSections, $includesRoas, $comparisonPeriodLabel !== null);
-        fputcsv($stream, $headers, ',', '"', '');
+        // Headers double as the internal column keys, so only the written row is translated.
+        fputcsv($stream, array_map(static fn (string $header): string => self::translatedHeader($header), $headers), ',', '"', '');
 
         foreach ($campaignRows as $campaignRow) {
             fputcsv(
@@ -214,7 +224,7 @@ class SharedClientReportCsv
             : [];
 
         return [
-            '資料列類型' => '活動',
+            '資料列類型' => __('活動'),
             '客戶' => $client->name,
             '活動' => $target->tag,
             '平台' => $this->platformLabel($target->social_platform),
@@ -246,7 +256,7 @@ class SharedClientReportCsv
             '損益兩平 ROAS' => $showEstimatedProfitability && is_numeric($estimatedProfitability['break_even_roas'] ?? null)
                 ? number_format((float) $estimatedProfitability['break_even_roas'], 4, '.', '')
                 : null,
-            '獲利估算狀態' => $showEstimatedProfitability ? ($estimatedProfitability['status_label'] ?? null) : null,
+            '獲利估算狀態' => $showEstimatedProfitability && isset($estimatedProfitability['status_label']) ? __($estimatedProfitability['status_label']) : null,
             'GA4 ROAS' => $showEfficiency ? ($efficiency['roas'] ?? null) : null,
             'GA4 換算活動數' => null,
             'Meta Ads 換算活動數' => null,
@@ -278,7 +288,7 @@ class SharedClientReportCsv
         $showGoogleAds = in_array(ClientReportShare::SECTION_GOOGLE_ADS, $reportSections, true);
 
         $values = [
-            '資料列類型' => '報表幣別彙總',
+            '資料列類型' => __('報表幣別彙總'),
             '客戶' => $client->name,
             '報表期間' => $reportPeriodLabel,
             '報表幣別' => $reportingCurrencyGroup['currency_code'] ?? null,
@@ -320,23 +330,23 @@ class SharedClientReportCsv
         $change = $comparison[$metric][$currencyCode] ?? null;
 
         if (! is_array($change) || $change['status'] === 'insufficient') {
-            return '比較資料不足'.($currencyCode === '' ? '' : '（'.$currencyCode.'）');
+            return $currencyCode === '' ? __('比較資料不足') : __('比較資料不足（:currency）', ['currency' => $currencyCode]);
         }
 
         $delta = is_numeric($change['delta'] ?? null) ? (float) $change['delta'] : 0.0;
         $formattedDelta = ($delta > 0 ? '+' : '').number_format($delta, 2, '.', '').' '.$currencyCode;
 
         if ($change['status'] === 'zero_baseline') {
-            return $formattedDelta.'（前期為 0）';
+            return __(':delta（前期為 0）', ['delta' => $formattedDelta]);
         }
 
         $percentChange = is_numeric($change['percent_change'] ?? null) ? (float) $change['percent_change'] : null;
 
         if ($percentChange === null) {
-            return '比較資料不足'.($currencyCode === '' ? '' : '（'.$currencyCode.'）');
+            return $currencyCode === '' ? __('比較資料不足') : __('比較資料不足（:currency）', ['currency' => $currencyCode]);
         }
 
-        return $formattedDelta.'（'.($percentChange > 0 ? '+' : '').number_format($percentChange, 2, '.', '').'%）';
+        return __(':delta（:percent%）', ['delta' => $formattedDelta, 'percent' => ($percentChange > 0 ? '+' : '').number_format($percentChange, 2, '.', '')]);
     }
 
     /** @param array<string, array{delta: float|null, percent_change: float|null, status: string}> $changes */
@@ -352,7 +362,7 @@ class SharedClientReportCsv
                 'metric',
                 $currencyCode,
             ))
-            ->implode('；');
+            ->implode(__('；'));
     }
 
     private function formatDecimal(mixed $value): ?string
@@ -375,7 +385,7 @@ class SharedClientReportCsv
         $formattedDelta = ($delta > 0 ? '+' : '').number_format($delta, 2, '.', '').'×';
 
         if ($change['status'] === 'zero_baseline') {
-            return $formattedDelta.'（前期為 0，'.$change['currency_code'].'）';
+            return __(':delta（前期為 0，:currency）', ['delta' => $formattedDelta, 'currency' => $change['currency_code']]);
         }
 
         $percentChange = is_numeric($change['percent_change'] ?? null) ? (float) $change['percent_change'] : null;
@@ -384,7 +394,11 @@ class SharedClientReportCsv
             return null;
         }
 
-        return $formattedDelta.'（'.($percentChange > 0 ? '+' : '').number_format($percentChange, 2, '.', '').'%，'.$change['currency_code'].'）';
+        return __(':delta（:percent%，:currency）', [
+            'delta' => $formattedDelta,
+            'percent' => ($percentChange > 0 ? '+' : '').number_format($percentChange, 2, '.', ''),
+            'currency' => $change['currency_code'],
+        ]);
     }
 
     /** @param array<string, mixed> $marketing */
@@ -468,6 +482,14 @@ class SharedClientReportCsv
         }
 
         return $capturedAt->timezone('Asia/Taipei')->format('Y-m-d H:i:s');
+    }
+
+    /**
+     * Column headers live in their own translation group because short words such as 客戶 mean something else in the UI.
+     */
+    private static function translatedHeader(string $header): string
+    {
+        return Lang::has('csv.'.$header) ? __('csv.'.$header) : $header;
     }
 
     private function platformLabel(string $platform): string

@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\Auth;
 
-#[Fillable(['setting_key', 'title', 'public_token', 'public_token_hash', 'is_published'])]
+#[Fillable(['setting_key', 'title', 'public_token', 'public_token_hash', 'is_published', 'locale'])]
 class StatusPage extends Model
 {
     /** @use HasFactory<StatusPageFactory> */

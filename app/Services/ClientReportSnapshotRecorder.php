@@ -6,9 +6,12 @@ use App\Models\ClientReportShare;
 use App\Models\ClientReportSnapshot;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Traits\Localizable;
 
 class ClientReportSnapshotRecorder
 {
+    use Localizable;
+
     public function __construct(
         private SharedClientReportDataBuilder $reportDataBuilder,
         private SharedClientReportCsv $csv,
@@ -20,16 +23,17 @@ class ClientReportSnapshotRecorder
     public function record(ClientReportShare $share, ?User $createdBy): ClientReportSnapshot
     {
         $reportData = $this->reportDataBuilder->buildForShare($share);
-        $csvContent = $this->csv->build(
+        // The archived CSV is what the client downloads later, so it is written in the share's language.
+        $csvContent = $this->withLocale(AppLocale::normalize($share->locale), fn (): string => $this->csv->build(
             $reportData['client'],
             $reportData['campaignRows'],
             $reportData['reportingCurrencyGroups'],
             $reportData['reportSections'],
             $reportData['reportPeriod'] === null
                 ? null
-                : $reportData['reportPeriod']['from'].' 至 '.$reportData['reportPeriod']['to'],
+                : SharedClientReportCsv::periodLabel($reportData['reportPeriod']['from'], $reportData['reportPeriod']['to']),
             $reportData['comparisonPeriod']['label'] ?? null,
-        );
+        ));
 
         return DB::transaction(fn (): ClientReportSnapshot => $share->snapshots()->create([
             'created_by_user_id' => $createdBy?->getKey(),
