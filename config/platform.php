@@ -29,4 +29,12 @@ return [
         'PLATFORM_CONSOLE_SESSION_COOKIE',
         Str::slug((string) env('APP_NAME', 'laravel')).'-admin-session',
     ),
+
+    /*
+     * Days to keep central audit events before `audit:prune` deletes them. Leave empty to keep them forever.
+     * Values under 365 are raised to 365, and billing events (orders, payments, refunds) are never pruned.
+     */
+    'audit_retention_days' => ($auditRetentionDays = trim((string) env('AUDIT_RETENTION_DAYS', ''))) === ''
+        ? null
+        : max(365, (int) $auditRetentionDays),
 ];

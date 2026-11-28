@@ -10,6 +10,7 @@
             <p class="eyebrow">Platform governance</p>
             <h1 class="page-title">稽核紀錄</h1>
             <p class="page-description">追蹤組織、產品、方案、訂閱與成員權限的管理操作。紀錄只會新增，不可修改或刪除。</p>
+            <p class="page-description">保存期限：{{ $retentionDays === null ? '永久保存' : number_format($retentionDays).' 天，逾期由排程清除；帳務紀錄一律保存' }}。</p>
         </div>
         <a class="button button-secondary" href="{{ route('platform.index') }}">返回組織管理</a>
     </div>
@@ -20,6 +21,9 @@
                 <h2 class="panel-title" id="audit-event-list-title">操作紀錄</h2>
                 <p class="panel-description">共 {{ number_format($events->total()) }} 筆；時間以台灣時間顯示。</p>
             </div>
+            @if ($events->total() > 0)
+                <a class="button button-secondary button-small" href="{{ route('platform.audit-events.export', array_filter($filters, static fn (string $value): bool => $value !== '')) }}">匯出 CSV</a>
+            @endif
         </div>
 
         <div class="panel-body">

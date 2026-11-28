@@ -150,6 +150,13 @@ class PlatformAuditEvent extends Model
             'trial_request_id' => '試用申請',
             'trial_days' => '試用天數',
             'review_note' => '審核說明',
+            'action' => '操作類型',
+            'organization_id' => '組織編號',
+            'date_from' => '開始日期',
+            'date_to' => '結束日期',
+            'event_count' => '匯出筆數',
+            'deleted_count' => '清除筆數',
+            'retention_days' => '保存天數',
         ][$field] ?? $field;
     }
 

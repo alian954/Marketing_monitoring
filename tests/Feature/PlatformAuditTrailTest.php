@@ -215,6 +215,89 @@ class PlatformAuditTrailTest extends TestCase
             ->assertSessionHasErrors('action');
     }
 
+    public function test_platform_admin_exports_filtered_audit_events_and_the_export_is_recorded(): void
+    {
+        $organization = Organization::factory()->create(['name' => '目標組織']);
+        $workspace = Workspace::factory()->create(['organization_id' => $organization->id]);
+        PlatformAuditEvent::factory()->create([
+            'workspace_id' => $workspace->id,
+            'action' => PlatformAuditAction::MemberRoleUpdated,
+            'metadata' => ['changes' => ['role' => ['before' => 'read_only', 'after' => 'editor']]],
+        ]);
+        PlatformAuditEvent::factory()->create([
+            'workspace_id' => Workspace::factory()->create([
+                'organization_id' => Organization::factory()->create(['name' => '=HYPERLINK("http://evil.test")'])->id,
+            ])->id,
+            'action' => PlatformAuditAction::MemberRevoked,
+        ]);
+
+        $this->actingAs(User::factory()->create())
+            ->get(route('platform.audit-events.export'))
+            ->assertRedirect(route('platform.login'));
+        $this->assertDatabaseCount('platform_audit_events', 2);
+
+        $admin = $this->platformAdmin();
+        $this->actingAs($admin, 'platform')
+            ->get(route('platform.audit-events.index'))
+            ->assertOk()
+            ->assertSee('匯出 CSV')
+            ->assertSee('永久保存');
+
+        $csv = $this->get(route('platform.audit-events.export', ['organization_id' => $organization->id]))
+            ->assertOk()
+            ->assertHeader('Content-Type', 'text/csv; charset=UTF-8')
+            ->streamedContent();
+
+        $this->assertStringStartsWith("\xEF\xBB\xBF時間（台灣）,操作,操作代碼", $csv);
+        $this->assertStringContainsString('變更成員權限,member.role_updated,目標組織', $csv);
+        $this->assertStringContainsString('權限：唯讀 → 可編輯', $csv);
+        $this->assertStringNotContainsString('撤銷成員存取', $csv);
+
+        $allCsv = $this->get(route('platform.audit-events.export'))->assertOk()->streamedContent();
+        $this->assertStringNotContainsString(',=HYPERLINK', $allCsv);
+        $this->assertStringContainsString("'=HYPERLINK", $allCsv);
+
+        $exportEvent = PlatformAuditEvent::query()->where('action', PlatformAuditAction::AuditEventsExported)->orderBy('id')->firstOrFail();
+        $this->assertSame($admin->id, $exportEvent->actor_user_id);
+        $this->assertSame(['organization_id' => $organization->id, 'event_count' => 1], $exportEvent->metadata);
+        $this->get(route('platform.audit-events.index', ['action' => PlatformAuditAction::AuditEventsExported->value]))
+            ->assertOk()
+            ->assertSee('匯出稽核紀錄')
+            ->assertSee('組織編號：'.$organization->id);
+    }
+
+    public function test_audit_prune_keeps_everything_until_a_retention_period_is_configured(): void
+    {
+        PlatformAuditEvent::factory()->create(['created_at' => now()->subYears(5)]);
+
+        $this->artisan('audit:prune')->expectsOutputToContain('永久保存')->assertExitCode(0);
+
+        $this->assertDatabaseCount('platform_audit_events', 1);
+    }
+
+    public function test_audit_prune_removes_expired_events_but_always_keeps_billing_events(): void
+    {
+        config(['platform.audit_retention_days' => 365]);
+        $expired = PlatformAuditEvent::factory()->create(['created_at' => now()->subDays(366)]);
+        $recent = PlatformAuditEvent::factory()->create(['created_at' => now()->subDays(364)]);
+        $billing = PlatformAuditEvent::factory()->create([
+            'action' => PlatformAuditAction::BillingPaymentRecorded,
+            'created_at' => now()->subYears(6),
+        ]);
+
+        $this->artisan('audit:prune')->assertExitCode(0);
+
+        $this->assertDatabaseMissing('platform_audit_events', ['id' => $expired->id]);
+        $this->assertDatabaseHas('platform_audit_events', ['id' => $recent->id]);
+        $this->assertDatabaseHas('platform_audit_events', ['id' => $billing->id]);
+        $pruneEvent = PlatformAuditEvent::query()->where('action', PlatformAuditAction::AuditEventsPruned)->sole();
+        $this->assertSame(['deleted_count' => 1, 'retention_days' => 365], $pruneEvent->metadata);
+        $this->assertNull($pruneEvent->actor_user_id);
+
+        $this->artisan('audit:prune')->assertExitCode(0);
+        $this->assertSame(1, PlatformAuditEvent::query()->where('action', PlatformAuditAction::AuditEventsPruned)->count());
+    }
+
     public function test_workspace_owner_sees_only_their_workspace_activity_with_platform_staff_masked(): void
     {
         $owner = User::factory()->create();

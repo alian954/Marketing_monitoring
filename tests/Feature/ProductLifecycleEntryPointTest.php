@@ -24,7 +24,7 @@ class ProductLifecycleEntryPointTest extends TestCase
     use RefreshDatabase;
 
     /** Central maintenance commands intentionally keep running regardless of product lifecycle. */
-    private const CENTRAL_SCHEDULED_COMMANDS = ['monitors:prune', 'auth:clear-resets', 'billing:send-expiry-reminders'];
+    private const CENTRAL_SCHEDULED_COMMANDS = ['monitors:prune', 'audit:prune', 'auth:clear-resets', 'billing:send-expiry-reminders'];
 
     protected function setUp(): void
     {

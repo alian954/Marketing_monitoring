@@ -32,6 +32,13 @@ enum PlatformAuditAction: string
     case TwoFactorDisabled = 'account.two_factor_disabled';
     case TwoFactorRecoveryCodesRegenerated = 'account.two_factor_recovery_codes_regenerated';
     case TwoFactorReset = 'account.two_factor_reset';
+    case AuditEventsExported = 'audit.events_exported';
+    case AuditEventsPruned = 'audit.events_pruned';
+
+    /**
+     * Prefix of actions that are kept regardless of the audit retention setting, because billing records carry statutory retention.
+     */
+    public const ALWAYS_RETAINED_PREFIX = 'billing.';
 
     public function label(): string
     {
@@ -64,6 +71,8 @@ enum PlatformAuditAction: string
             self::TwoFactorDisabled => '停用雙因素驗證',
             self::TwoFactorRecoveryCodesRegenerated => '重新產生雙因素復原碼',
             self::TwoFactorReset => '重設雙因素驗證',
+            self::AuditEventsExported => '匯出稽核紀錄',
+            self::AuditEventsPruned => '清除過期稽核紀錄',
         };
     }
 }

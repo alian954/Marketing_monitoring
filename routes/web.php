@@ -159,6 +159,7 @@ if (PlatformConsole::isEnabled()) {
             Route::get('/', [PlatformOrganizationController::class, 'index'])->name('index');
             Route::get('/products', [PlatformProductController::class, 'index'])->name('products.index');
             Route::get('/audit-events', [PlatformAuditEventController::class, 'index'])->name('audit-events.index');
+            Route::get('/audit-events/export', [PlatformAuditEventController::class, 'export'])->middleware('throttle:10,1')->name('audit-events.export');
             Route::get('/trial-requests', [PlatformTrialRequestController::class, 'index'])->name('trial-requests.index');
             Route::get('/entitlement-migration', [PlatformEntitlementMigrationController::class, 'index'])->name('entitlement-migration.index');
             Route::post('/entitlement-migration/subscriptions', [PlatformEntitlementMigrationController::class, 'mapSubscriptions'])->name('entitlement-migration.subscriptions');
