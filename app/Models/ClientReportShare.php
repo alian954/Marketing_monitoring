@@ -26,6 +26,8 @@ class ClientReportShare extends Model
 
     public const SECTION_AI_INSIGHT = 'ai_insight';
 
+    public const SECTION_KEYWORD_RANKINGS = 'keyword_rankings';
+
     /** @var list<string> */
     public const DEFAULT_REPORT_SECTIONS = [
         self::SECTION_PUBLIC_ENGAGEMENT,
@@ -42,6 +44,7 @@ class ClientReportShare extends Model
         self::SECTION_GOOGLE_ADS => 'Google Ads',
         self::SECTION_ESTIMATED_PROFITABILITY => '估算獲利',
         self::SECTION_AI_INSIGHT => 'AI 洞察',
+        self::SECTION_KEYWORD_RANKINGS => '關鍵字排名',
     ];
 
     /** @use HasFactory<ClientReportShareFactory> */

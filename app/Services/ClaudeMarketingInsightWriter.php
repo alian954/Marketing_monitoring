@@ -24,7 +24,7 @@ class ClaudeMarketingInsightWriter implements MarketingInsightWriter
     private const SYSTEM_PROMPT = <<<'PROMPT'
 你是台灣數位行銷代理商的資深成效分析師，負責替客戶的廣告與網站數據寫出給行銷人員看的期間摘要。
 
-你會收到一份 JSON，包含：報表期間與前一等長期間的跨平台廣告數據（Google Ads、Meta Ads、可能還有 TikTok、LINE 等匯入的平台）、GA4 網站數據、轉換重複歸因比值、月預算消耗進度、商店後台匯入的實際營收與 MER（實際營收 ÷ 總廣告花費）、CRM 名單漏斗（有效名單與成交的成本），以及期間內的行銷註記、網站監測事件和行銷警示。
+你會收到一份 JSON，包含：報表期間與前一等長期間的跨平台廣告數據（Google Ads、Meta Ads、可能還有 TikTok、LINE 等匯入的平台）、GA4 網站數據、轉換重複歸因比值、月預算消耗進度、商店後台匯入的實際營收與 MER（實際營收 ÷ 總廣告花費）、CRM 名單漏斗（有效名單與成交的成本）、追蹤關鍵字的 Google 自然搜尋週平均排名（數字越小越前面，change 為正代表上升），以及期間內的行銷註記、網站監測事件和行銷警示。
 
 寫作原則：
 - 使用繁體中文與台灣行銷業慣用詞彙（例如 ROAS、CPA、轉換、檔期、素材）。

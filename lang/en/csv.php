@@ -39,4 +39,10 @@ return [
     'Meta Ads 花費變化' => 'Meta Ads spend change',
     'Google Ads 花費變化' => 'Google Ads spend change',
     'GA4 ROAS 變化' => 'GA4 ROAS change',
+    '關鍵字' => 'Keyword',
+    '平均排名' => 'Average position',
+    '前週平均排名' => 'Previous week average position',
+    '搜尋點擊' => 'Search clicks',
+    '搜尋曝光' => 'Search impressions',
+    '排名統計至' => 'Ranking measured through',
 ];

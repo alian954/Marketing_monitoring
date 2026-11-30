@@ -53,6 +53,7 @@ class MarketingAlertEvaluator
         private MonthlyBudgetAlertCandidates $monthlyBudgetCandidates,
         private UnmanagedSpendAlertCandidates $unmanagedSpendCandidates,
         private AdDeliveryAlertCandidates $adDeliveryCandidates,
+        private KeywordRankingAlertCandidates $keywordRankingCandidates,
     ) {}
 
     /**
@@ -121,6 +122,7 @@ class MarketingAlertEvaluator
             MarketingAlertRule::METRIC_MONTHLY_BUDGET => $this->monthlyBudgetCandidates->build($rule, $client, $now),
             MarketingAlertRule::METRIC_UNMANAGED_SPEND => $this->unmanagedSpendCandidates->build($rule, $client, $yesterday),
             MarketingAlertRule::METRIC_DELIVERY_ISSUE => $this->adDeliveryCandidates->build($client, $now),
+            MarketingAlertRule::METRIC_KEYWORD_DROP => $this->keywordRankingCandidates->build($rule, $client, $yesterday->addDay()),
             default => array_merge([], ...array_map(
                 fn (array $signal): array => $this->candidates($rule, $signal, $yesterday, $now),
                 $signals,

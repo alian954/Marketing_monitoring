@@ -2,15 +2,19 @@
 
 namespace Tests\Feature;
 
+use App\Models\Client;
+use App\Models\ClientReportShare;
 use App\Models\ClientTrackedKeyword;
 use App\Models\GoogleSearchConsoleClientSite;
 use App\Models\GoogleSearchConsoleConnection;
+use App\Models\MarketingAlertRule;
 use App\Models\Monitor;
 use App\Models\User;
 use App\Models\WorkspaceMembership;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request as ClientRequest;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Mail;
 use Tests\TestCase;
 
 class ClientKeywordAndCompetitorTest extends TestCase
@@ -46,6 +50,74 @@ class ClientKeywordAndCompetitorTest extends TestCase
 
         $this->post(route('clients.keywords.store', $client), ['keywords' => '', 'target_position' => '0'])
             ->assertSessionHasErrors(['keywords', 'target_position']);
+    }
+
+    public function test_keyword_rule_alerts_on_drops_and_disappearing_keywords_once_per_measurement(): void
+    {
+        Mail::fake();
+        $owner = User::factory()->create();
+        $client = $owner->clients()->create(['name' => 'SEO 客戶']);
+        $this->createRankings($client, '下跌', [4.0, 7.5]);
+        $this->createRankings($client, '小跌', [4.0, 6.0]);
+        $this->createRankings($client, '上升', [9.0, 2.0]);
+        $this->createRankings($client, '消失', [8.2, null]);
+        $this->createRankings($client, '一直沒有', [null, null]);
+        $rule = MarketingAlertRule::factory()->metric(MarketingAlertRule::METRIC_KEYWORD_DROP, '3')->create(['client_id' => $client->id]);
+
+        $this->artisan('marketing-alerts:evaluate')->assertExitCode(0);
+        $this->artisan('marketing-alerts:evaluate')->assertExitCode(0);
+
+        $this->assertEqualsCanonicalizing([
+            '關鍵字「下跌」平均排名由 4.0 下跌到 7.5（下跌 3.5 名）。',
+            '關鍵字「消失」本週沒有搜尋曝光，前週平均排名 8.2。',
+        ], $rule->events()->pluck('message')->all());
+        $this->actingAs($owner)->get(route('clients.marketing-alerts.index', $client))->assertOk()->assertSee('關鍵字「下跌」');
+    }
+
+    public function test_stale_rankings_do_not_alert(): void
+    {
+        $owner = User::factory()->create();
+        $client = $owner->clients()->create(['name' => 'SEO 客戶']);
+        $this->createRankings($client, '下跌', [4.0, 9.0]);
+        MarketingAlertRule::factory()->metric(MarketingAlertRule::METRIC_KEYWORD_DROP, '3')->create(['client_id' => $client->id]);
+        $this->travelTo('2026-12-23 02:00:00');
+
+        $this->artisan('marketing-alerts:evaluate')->assertExitCode(0);
+
+        $this->assertDatabaseCount('marketing_alert_events', 0);
+    }
+
+    public function test_shared_report_shows_rankings_of_its_period_only_when_the_section_is_selected(): void
+    {
+        $owner = User::factory()->create();
+        $client = $owner->clients()->create(['name' => 'SEO 客戶']);
+        $this->createRankings($client, '隱形矯正', [4.0, 7.5]);
+        $share = fn (string $token, array $sections, string $to, string $locale = 'zh_TW') => $client->reportShares()->create([
+            'name' => '報表', 'token_hash' => hash('sha256', $token), 'report_sections' => $sections,
+            'report_starts_on' => '2026-11-01', 'report_ends_on' => $to, 'expires_at' => now()->addDay(), 'locale' => $locale,
+        ]);
+        $share(str_repeat('a', 64), [ClientReportShare::SECTION_KEYWORD_RANKINGS], '2026-11-20');
+        $share(str_repeat('b', 64), [ClientReportShare::SECTION_META_MARKETING], '2026-11-20');
+        $share(str_repeat('c', 64), [ClientReportShare::SECTION_KEYWORD_RANKINGS], '2026-11-15');
+        $share(str_repeat('d', 64), [ClientReportShare::SECTION_KEYWORD_RANKINGS], '2026-11-20', 'en');
+
+        $this->get(route('client-report-shares.public', str_repeat('a', 64)))->assertOk()->assertSee('隱形矯正')->assertSee('7.5')->assertSee('-3.5');
+        $this->get(route('client-report-shares.public', str_repeat('b', 64)))->assertOk()->assertDontSee('隱形矯正');
+        $this->get(route('client-report-shares.public', str_repeat('c', 64)))->assertOk()->assertSee('4.0')->assertDontSee('7.5');
+        $this->get(route('client-report-shares.public', str_repeat('d', 64)))->assertOk()->assertSee('Keyword rankings');
+        $csv = $this->get(route('client-report-shares.public.export', str_repeat('a', 64)))->assertOk()->streamedContent();
+        $this->assertStringContainsString('前週平均排名', $csv);
+        $this->assertStringContainsString('隱形矯正,7.5,4,', $csv);
+    }
+
+    /** @param array{float|null, float|null} $positions Previous and latest weekly position. */
+    private function createRankings(Client $client, string $keyword, array $positions): void
+    {
+        $tracked = ClientTrackedKeyword::factory()->create(['client_id' => $client->id, 'keyword' => $keyword]);
+
+        foreach (['2026-11-13', '2026-11-20'] as $index => $measuredOn) {
+            $tracked->rankings()->create(['measured_on' => $measuredOn, 'position' => $positions[$index], 'clicks' => 5, 'impressions' => 50]);
+        }
     }
 
     public function test_weekly_sync_stores_positions_from_search_console(): void

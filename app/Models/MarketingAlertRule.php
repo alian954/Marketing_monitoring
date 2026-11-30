@@ -32,6 +32,8 @@ class MarketingAlertRule extends Model
 
     public const METRIC_UNMANAGED_SPEND = 'unmanaged_spend';
 
+    public const METRIC_KEYWORD_DROP = 'keyword_drop';
+
     public const METRIC_DELIVERY_ISSUE = 'delivery_issue';
 
     public const METRIC_DELIVERY_STOPPED = 'delivery_stopped';
@@ -93,6 +95,12 @@ class MarketingAlertRule extends Model
             'threshold_label' => null,
             'default_threshold' => null,
             'help' => '前 7 日至少有 3 天有花費，但昨日沒有任何花費；僅在數據已於今天同步時判斷。',
+        ],
+        self::METRIC_KEYWORD_DROP => [
+            'label' => '關鍵字排名下跌',
+            'threshold_label' => '較前週下跌名次',
+            'default_threshold' => '3',
+            'help' => '追蹤關鍵字的 Search Console 週平均排名下跌達設定名次，或本週不再有曝光。',
         ],
         self::METRIC_ANOMALY => [
             'label' => '數據偏離平常範圍',

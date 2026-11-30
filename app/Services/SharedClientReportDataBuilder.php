@@ -20,6 +20,7 @@ class SharedClientReportDataBuilder
         private ClientPortfolioMetricComparison $metricComparison,
         private ClientPortfolioReportingPeriod $reportingPeriod,
         private CampaignEstimatedProfitabilityReport $estimatedProfitabilityReport,
+        private ClientKeywordRankingReport $keywordRankingReport,
     ) {}
 
     /**
@@ -31,7 +32,8 @@ class SharedClientReportDataBuilder
      *     reportSections: list<string>,
      *     reportPeriod: array{from: string, to: string, label: string}|null,
      *     comparisonPeriod: array{from: string, to: string, label: string}|null,
-     *     marketingInsight: ClientMarketingInsight|null
+     *     marketingInsight: ClientMarketingInsight|null,
+     *     keywordRankings: list<array<string, mixed>>
      * }
      */
     public function buildForToken(string $token): array
@@ -72,7 +74,8 @@ class SharedClientReportDataBuilder
      *     reportSections: list<string>,
      *     reportPeriod: array{from: string, to: string, label: string}|null,
      *     comparisonPeriod: array{from: string, to: string, label: string}|null,
-     *     marketingInsight: ClientMarketingInsight|null
+     *     marketingInsight: ClientMarketingInsight|null,
+     *     keywordRankings: list<array<string, mixed>>
      * }
      */
     public function buildForShare(ClientReportShare $share): array
@@ -234,6 +237,10 @@ class SharedClientReportDataBuilder
             ? ClientMarketingInsight::latestCompletedWithin((int) $client->getKey(), $reportPeriod['from'] ?? null, $reportPeriod['to'] ?? null)
             : null;
 
+        $keywordRankings = in_array(ClientReportShare::SECTION_KEYWORD_RANKINGS, $reportSections, true)
+            ? $this->keywordRankingReport->build($client, $reportPeriod['from'] ?? null, $reportPeriod['to'] ?? null)
+            : [];
+
         return compact(
             'share',
             'client',
@@ -243,6 +250,7 @@ class SharedClientReportDataBuilder
             'reportPeriod',
             'comparisonPeriod',
             'marketingInsight',
+            'keywordRankings',
         );
     }
 

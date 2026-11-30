@@ -17,6 +17,7 @@ class ClientMarketingInsightRequester
     public function __construct(
         private readonly ClientCrossPlatformReport $crossPlatformReport,
         private readonly ClientMarketingInsightPayloadBuilder $payloadBuilder,
+        private readonly ClientKeywordRankingReport $keywordRankingReport,
     ) {}
 
     /**
@@ -82,6 +83,7 @@ class ClientMarketingInsightRequester
                 $report['budget_pacing'],
                 $report['store_revenue'],
                 $report['lead_funnel'],
+                $this->keywordRankingReport->build($client, $period['from'], $period['to']),
             ),
             'requested_by_user_id' => $requestedBy?->getKey(),
         ]);

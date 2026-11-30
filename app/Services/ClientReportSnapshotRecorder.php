@@ -33,6 +33,7 @@ class ClientReportSnapshotRecorder
                 ? null
                 : SharedClientReportCsv::periodLabel($reportData['reportPeriod']['from'], $reportData['reportPeriod']['to']),
             $reportData['comparisonPeriod']['label'] ?? null,
+            $reportData['keywordRankings'],
         ));
 
         return DB::transaction(fn (): ClientReportSnapshot => $share->snapshots()->create([

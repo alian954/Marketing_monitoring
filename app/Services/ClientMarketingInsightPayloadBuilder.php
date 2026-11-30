@@ -23,6 +23,7 @@ class ClientMarketingInsightPayloadBuilder
      * @param  array<string, mixed>|null  $budgetPacing
      * @param  array<string, mixed>|null  $storeRevenue
      * @param  array<string, mixed>|null  $leadFunnel
+     * @param  list<array<string, mixed>>  $keywordRankings
      * @return array<string, mixed>
      */
     public function build(
@@ -34,6 +35,7 @@ class ClientMarketingInsightPayloadBuilder
         ?array $budgetPacing,
         ?array $storeRevenue = null,
         ?array $leadFunnel = null,
+        array $keywordRankings = [],
     ): array {
         $platformLabels = array_map(
             static fn (array $definition): string => $definition['label'],
@@ -86,6 +88,10 @@ class ClientMarketingInsightPayloadBuilder
             'monthly_budget_pacing' => $budgetPacing,
             'store_revenue' => $storeRevenue === null || ! $storeRevenue['has_data'] ? null : array_diff_key($storeRevenue, ['daily_revenue' => true, 'has_data' => true]),
             'lead_funnel' => $leadFunnel === null || ! $leadFunnel['has_data'] ? null : ['currency_code' => $leadFunnel['currency_code'], 'platforms' => $leadFunnel['rows'], 'total' => $leadFunnel['total']],
+            'keyword_rankings' => $keywordRankings === [] ? null : array_map(
+                static fn (array $row): array => array_diff_key($row, ['keyword_id' => true]),
+                $keywordRankings,
+            ),
             'events' => array_map(
                 static fn (array $entry): array => [
                     'date' => $entry['date'],

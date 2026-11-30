@@ -15,6 +15,7 @@ class SharedClientReportCsv
      * @param  Collection<int, array{target: SocialEngagementTarget, public_engagement: array<string, mixed>, marketing: array<string, mixed>, estimated_profitability?: array<string, mixed>}>  $campaignRows
      * @param  list<array<string, mixed>>  $reportingCurrencyGroups
      * @param  list<string>  $reportSections
+     * @param  list<array<string, mixed>>  $keywordRankings
      */
     public function build(
         Client $client,
@@ -23,6 +24,7 @@ class SharedClientReportCsv
         array $reportSections = ClientReportShare::DEFAULT_REPORT_SECTIONS,
         ?string $reportPeriodLabel = null,
         ?string $comparisonPeriodLabel = null,
+        array $keywordRankings = [],
     ): string {
         $stream = fopen('php://temp/maxmemory:5242880', 'w+b');
         $this->write(
@@ -33,6 +35,7 @@ class SharedClientReportCsv
             $reportSections,
             $reportPeriodLabel,
             $comparisonPeriodLabel,
+            $keywordRankings,
         );
         rewind($stream);
         $content = stream_get_contents($stream);
@@ -58,6 +61,7 @@ class SharedClientReportCsv
      * @param  list<array<string, mixed>>  $reportingCurrencyGroups
      * @param  list<string>  $reportSections
      * @param  resource  $stream
+     * @param  list<array<string, mixed>>  $keywordRankings
      */
     public function write(
         Client $client,
@@ -67,6 +71,7 @@ class SharedClientReportCsv
         array $reportSections = ClientReportShare::DEFAULT_REPORT_SECTIONS,
         ?string $reportPeriodLabel = null,
         ?string $comparisonPeriodLabel = null,
+        array $keywordRankings = [],
     ): void {
         fwrite($stream, "\xEF\xBB\xBF");
         $includesRoas = $campaignRows->contains(fn (array $campaignRow): bool => $this->campaignEfficiencyVisible(
@@ -91,6 +96,20 @@ class SharedClientReportCsv
                 '"',
                 '',
             );
+        }
+
+        foreach ($keywordRankings as $ranking) {
+            fputcsv($stream, $this->safeFields($this->orderedFields($headers, [
+                '資料列類型' => __('關鍵字排名'),
+                '客戶' => $client->name,
+                '報表期間' => $reportPeriodLabel,
+                '關鍵字' => $ranking['keyword'],
+                '平均排名' => $ranking['position'],
+                '前週平均排名' => $ranking['previous_position'],
+                '搜尋點擊' => $ranking['clicks'],
+                '搜尋曝光' => $ranking['impressions'],
+                '排名統計至' => $ranking['measured_on'],
+            ])), ',', '"', '');
         }
 
         if ($this->hasFinancialSection($reportSections)) {
@@ -167,6 +186,10 @@ class SharedClientReportCsv
 
         if ($this->hasFinancialSection($reportSections)) {
             array_push($headers, '缺匯率活動數', '缺逐日資料活動數');
+        }
+
+        if (in_array(ClientReportShare::SECTION_KEYWORD_RANKINGS, $reportSections, true)) {
+            array_push($headers, '關鍵字', '平均排名', '前週平均排名', '搜尋點擊', '搜尋曝光', '排名統計至');
         }
 
         if ($includesComparison) {

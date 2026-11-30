@@ -339,5 +339,14 @@
     "（台灣時間）": " (Taiwan time)",
     "（已停用）": " (suspended)",
     "：": ": ",
-    "；": "; "
+    "；": "; ",
+    "關鍵字排名": "Keyword rankings",
+    "Google 自然搜尋的 7 天平均排名，數字越小越前面。": "Seven-day average position in Google organic results. Lower is better.",
+    "關鍵字": "Keyword",
+    "平均排名": "Average position",
+    "較前週": "vs previous week",
+    "搜尋點擊": "Search clicks",
+    "搜尋曝光": "Search impressions",
+    "統計至": "Measured through",
+    "無曝光": "No impressions"
 }

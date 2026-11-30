@@ -137,6 +137,42 @@
         </section>
     @endif
 
+    @if ($keywordRankings !== [])
+        <section class="panel public-status-panel" aria-labelledby="shared-report-keywords-title">
+            <div class="panel-body">
+                <h2 id="shared-report-keywords-title" class="panel-title">{{ __('關鍵字排名') }}</h2>
+                <p class="campaign-report-secondary">{{ __('Google 自然搜尋的 7 天平均排名，數字越小越前面。') }}</p>
+                <div class="data-table-wrap spaced-top" role="region" aria-labelledby="shared-report-keywords-title" tabindex="0">
+                    <table class="data-table">
+                        <caption class="sr-only">{{ __('關鍵字排名') }}</caption>
+                        <thead>
+                            <tr>
+                                <th scope="col">{{ __('關鍵字') }}</th>
+                                <th scope="col" class="numeric">{{ __('平均排名') }}</th>
+                                <th scope="col" class="numeric">{{ __('較前週') }}</th>
+                                <th scope="col" class="numeric">{{ __('搜尋點擊') }}</th>
+                                <th scope="col" class="numeric">{{ __('搜尋曝光') }}</th>
+                                <th scope="col">{{ __('統計至') }}</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach ($keywordRankings as $ranking)
+                                <tr>
+                                    <th scope="row">{{ $ranking['keyword'] }}</th>
+                                    <td class="numeric">{{ $ranking['position'] === null ? __('無曝光') : number_format($ranking['position'], 1) }}</td>
+                                    <td class="numeric">{{ $ranking['change'] === null ? '—' : ($ranking['change'] > 0 ? '+' : '').number_format($ranking['change'], 1) }}</td>
+                                    <td class="numeric">{{ number_format($ranking['clicks']) }}</td>
+                                    <td class="numeric">{{ number_format($ranking['impressions']) }}</td>
+                                    <td><time datetime="{{ $ranking['measured_on'] }}">{{ str_replace('-', '/', $ranking['measured_on']) }}</time></td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+    @endif
+
     @if ($campaignRows->isEmpty())
         <section class="panel public-status-panel" aria-labelledby="shared-report-empty-title">
             <div class="panel-body">

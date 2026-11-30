@@ -45,6 +45,7 @@ class SharedClientReportController extends Controller
                     ? null
                     : SharedClientReportCsv::periodLabel($reportData['reportPeriod']['from'], $reportData['reportPeriod']['to']),
                 $reportData['comparisonPeriod']['label'] ?? null,
+                $reportData['keywordRankings'],
             );
             fclose($stream);
         }, $reportData['reportPeriod'] === null
