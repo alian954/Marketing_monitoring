@@ -26,6 +26,8 @@ class MarketingAlertEvaluator
 
     private const HISTORY_DAYS = 7;
 
+    private const MAX_EVENTS_PER_NOTIFICATION = 20;
+
     private const MIN_HISTORY_DAYS = 3;
 
     private const MIN_PRIOR_CONVERSIONS = 3;
@@ -47,6 +49,7 @@ class MarketingAlertEvaluator
     public function __construct(
         private CampaignDailyMarketingPerformanceReport $dailyPerformanceReport,
         private ProductEntitlementService $entitlements,
+        private MonthlyBudgetAlertCandidates $monthlyBudgetCandidates,
     ) {}
 
     /**
@@ -73,17 +76,15 @@ class MarketingAlertEvaluator
         foreach ($rules as $rule) {
             $events = [];
 
-            foreach ($signals as $signal) {
-                foreach ($this->candidates($rule, $signal, $yesterday, $now) as $candidate) {
-                    $event = $this->recordOnce($rule, $candidate, $today);
+            foreach ($this->ruleCandidates($rule, $client, $signals, $yesterday, $now) as $candidate) {
+                $event = $this->recordOnce($rule, $candidate, $today);
 
-                    if ($event !== null && ! $event->wasNotificationSuppressed()) {
-                        $events[] = $event;
-                    }
+                if ($event !== null && ! $event->wasNotificationSuppressed()) {
+                    $events[] = $event;
+                }
 
-                    if ($event !== null) {
-                        $newEventCount++;
-                    }
+                if ($event !== null) {
+                    $newEventCount++;
                 }
             }
 
@@ -94,6 +95,28 @@ class MarketingAlertEvaluator
         }
 
         return $newEventCount;
+    }
+
+    /**
+     * Client-level rules look at the client as a whole; every other rule is checked per active campaign.
+     *
+     * @param  list<array<string, mixed>>  $signals
+     * @return list<array<string, mixed>>
+     */
+    private function ruleCandidates(
+        MarketingAlertRule $rule,
+        Client $client,
+        array $signals,
+        CarbonImmutable $yesterday,
+        CarbonImmutable $now,
+    ): array {
+        return match ($rule->metric) {
+            MarketingAlertRule::METRIC_MONTHLY_BUDGET => $this->monthlyBudgetCandidates->build($rule, $client, $now),
+            default => array_merge([], ...array_map(
+                fn (array $signal): array => $this->candidates($rule, $signal, $yesterday, $now),
+                $signals,
+            )),
+        };
     }
 
     /**
@@ -494,21 +517,26 @@ class MarketingAlertEvaluator
             'observed_on' => $observedOn,
             'observed_value' => $observedValue,
             'currency_code' => $currencyCode,
-            'message' => mb_substr(trim(preg_replace('/[\r\n]+/u', ' ', $message) ?? $message), 0, 500),
+            'message' => $message,
         ];
     }
 
     /**
-     * Record a new alert once; while a handled alert mutes the same campaign and source, keep it without notifying.
+     * Record a new alert once; while a handled alert mutes the same subject and source, keep it without notifying.
      *
-     * @param  array{target: SocialEngagementTarget, source: string, observed_on: string, observed_value: float|null, currency_code: string|null, message: string}  $candidate
+     * A candidate with `dedupe_since` is recorded once per window starting on that date instead of once per observed date.
+     *
+     * @param  array{target?: SocialEngagementTarget|null, subject_key?: string, dedupe_since?: string, source: string, observed_on: string, observed_value: float|null, currency_code: string|null, message: string}  $candidate
      */
     private function recordOnce(MarketingAlertRule $rule, array $candidate, CarbonImmutable $today): ?MarketingAlertEvent
     {
+        $targetId = isset($candidate['target']) ? (int) $candidate['target']->getKey() : null;
+        $subjectKey = $candidate['subject_key'] ?? MarketingAlertEvent::targetSubjectKey((int) $targetId);
         $alreadyRecorded = $rule->events()
-            ->where('social_engagement_target_id', $candidate['target']->getKey())
+            ->where('subject_key', $subjectKey)
             ->where('source', $candidate['source'])
-            ->whereDate('observed_on', $candidate['observed_on'])
+            ->whereDate('observed_on', '>=', $candidate['dedupe_since'] ?? $candidate['observed_on'])
+            ->whereDate('observed_on', '<=', $candidate['observed_on'])
             ->exists();
 
         if ($alreadyRecorded) {
@@ -516,19 +544,20 @@ class MarketingAlertEvaluator
         }
 
         $isMuted = $rule->events()
-            ->where('social_engagement_target_id', $candidate['target']->getKey())
+            ->where('subject_key', $subjectKey)
             ->where('source', $candidate['source'])
             ->whereDate('muted_until', '>=', $today->toDateString())
             ->exists();
 
         try {
             $event = $rule->events()->make([
-                'social_engagement_target_id' => $candidate['target']->getKey(),
+                'social_engagement_target_id' => $targetId,
+                'subject_key' => $subjectKey,
                 'source' => $candidate['source'],
                 'observed_on' => $candidate['observed_on'],
                 'observed_value' => $candidate['observed_value'],
                 'currency_code' => $candidate['currency_code'],
-                'message' => $candidate['message'],
+                'message' => mb_substr(trim(preg_replace('/[\r\n]+/u', ' ', $candidate['message']) ?? $candidate['message']), 0, 500),
             ]);
 
             if ($isMuted) {
@@ -582,8 +611,9 @@ class MarketingAlertEvaluator
         $body = $client->name.' 觸發行銷數據警示：'.$rule->label()."\n\n"
             .implode("\n", array_map(
                 static fn (MarketingAlertEvent $event): string => '・'.$event->message,
-                $events,
+                array_slice($events, 0, self::MAX_EVENTS_PER_NOTIFICATION),
             ))
+            .(count($events) > self::MAX_EVENTS_PER_NOTIFICATION ? "\n…另有 ".(count($events) - self::MAX_EVENTS_PER_NOTIFICATION).' 則' : '')
             ."\n\n查看活動成效：".route('clients.marketing-alerts.index', $client);
 
         DB::transaction(function () use ($body, $client, $destinations, $eventIds, $rule, $subject): void {

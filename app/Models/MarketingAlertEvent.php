@@ -7,9 +7,24 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-#[Fillable(['social_engagement_target_id', 'source', 'observed_on', 'observed_value', 'currency_code', 'message', 'notification_suppressed_at'])]
+#[Fillable(['social_engagement_target_id', 'subject_key', 'source', 'observed_on', 'observed_value', 'currency_code', 'message', 'notification_suppressed_at'])]
 class MarketingAlertEvent extends Model
 {
+    protected static function booted(): void
+    {
+        static::creating(static function (MarketingAlertEvent $event): void {
+            $event->subject_key ??= self::targetSubjectKey((int) $event->social_engagement_target_id);
+        });
+    }
+
+    /**
+     * The subject key of alerts about one campaign; client-level alerts use their own keys.
+     */
+    public static function targetSubjectKey(int $targetId): string
+    {
+        return 'target:'.$targetId;
+    }
+
     public function rule(): BelongsTo
     {
         return $this->belongsTo(MarketingAlertRule::class, 'marketing_alert_rule_id');

@@ -5,8 +5,10 @@ namespace Tests\Feature;
 use App\Models\Client;
 use App\Models\ClientMonthlyBudget;
 use App\Models\GoogleAdsConnection;
+use App\Models\MarketingAlertRule;
 use App\Models\MetaMarketingClientAccount;
 use App\Models\MetaMarketingConnection;
+use App\Models\NotificationOutbox;
 use App\Models\SocialEngagementTarget;
 use App\Models\SocialEngagementTargetGoogleAdsReport;
 use App\Models\SocialEngagementTargetMetaMarketingReport;
@@ -15,6 +17,7 @@ use App\Models\WorkspaceMembership;
 use App\Services\ClientBudgetPacing;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Mail;
 use Tests\TestCase;
 
 class ClientBudgetPacingTest extends TestCase
@@ -171,6 +174,89 @@ class ClientBudgetPacingTest extends TestCase
         $this->assertSame(ClientBudgetPacing::STATUS_EXHAUSTED, $result['total']['status']);
         $this->assertNull($result['total']['suggested_daily_spend']);
         $this->assertNull($result['platforms']['google_ads']['status'], 'No platform budget was set.');
+    }
+
+    public function test_monthly_budget_rule_alerts_each_status_once_per_month_and_notifies(): void
+    {
+        Mail::fake();
+        $owner = User::factory()->create();
+        $client = $owner->clients()->create(['name' => '預算客戶']);
+        $campaign = $this->createCampaign($client);
+        $this->createGoogleAdsReport($campaign, $owner, ['2026-11-02' => '6000']);
+        $this->createMetaReport($campaign, $owner, $client, ['2026-11-05' => '6000']);
+        ClientMonthlyBudget::factory()->create([
+            'client_id' => $client->id,
+            'month' => '2026-11',
+            'currency_code' => 'TWD',
+            'total_budget' => '30000',
+            'google_ads_budget' => '5000',
+            'meta_marketing_budget' => '25000',
+        ]);
+        $rule = MarketingAlertRule::factory()->metric(MarketingAlertRule::METRIC_MONTHLY_BUDGET, '10')->create([
+            'client_id' => $client->id,
+            'recipients' => 'ads@example.com',
+        ]);
+
+        $this->artisan('marketing-alerts:evaluate')->assertExitCode(0);
+
+        $events = $rule->events()->get()->keyBy('subject_key');
+        $this->assertEqualsCanonicalizing([
+            'monthly_budget:total:over_pace',
+            'monthly_budget:google_ads:exhausted',
+            'monthly_budget:meta_marketing:under_pace',
+        ], $events->keys()->all());
+        $this->assertNull($events['monthly_budget:total:over_pace']->social_engagement_target_id);
+        $this->assertSame('2026-11-10', $events['monthly_budget:total:over_pace']->observed_on->toDateString());
+        $this->assertStringContainsString('總預算消耗過快：截至 11/10 花費 TWD 12,000，占預算 30,000 的 40%', $events['monthly_budget:total:over_pace']->message);
+        $outbox = NotificationOutbox::query()->withoutGlobalScopes()->sole();
+        $this->assertStringContainsString('Google Ads預算已用完', $outbox->body);
+
+        $this->travelTo('2026-11-12 04:00:00');
+        $this->artisan('marketing-alerts:evaluate')->assertExitCode(0);
+
+        $this->assertSame(3, $rule->events()->count(), 'Each status is reported once per month.');
+        $this->actingAs($owner)
+            ->get(route('clients.marketing-alerts.index', $client))
+            ->assertOk()
+            ->assertSee('客戶月預算偏離')
+            ->assertSee('總預算消耗過快');
+        $this->get(route('clients.cross-platform', $client))->assertOk();
+    }
+
+    public function test_monthly_budget_rule_does_not_call_missing_or_unmapped_data_slow_spending(): void
+    {
+        Mail::fake();
+        $owner = User::factory()->create();
+        $client = $owner->clients()->create(['name' => '資料過期客戶']);
+        $campaign = $this->createCampaign($client);
+        $this->createGoogleAdsReport($campaign, $owner, ['2026-11-02' => '100']);
+        SocialEngagementTargetGoogleAdsReport::query()->update(['synced_at' => now()->subDays(3)]);
+        $unmappedOwner = User::factory()->create();
+        $unmappedClient = $unmappedOwner->clients()->create(['name' => '未綁定客戶']);
+
+        foreach ([$client, $unmappedClient] as $budgetClient) {
+            ClientMonthlyBudget::factory()->create(['client_id' => $budgetClient->id, 'month' => '2026-11', 'currency_code' => 'TWD', 'total_budget' => '30000', 'google_ads_budget' => null, 'meta_marketing_budget' => null]);
+            MarketingAlertRule::factory()->metric(MarketingAlertRule::METRIC_MONTHLY_BUDGET, '10')->create(['client_id' => $budgetClient->id]);
+        }
+
+        $this->artisan('marketing-alerts:evaluate')->assertExitCode(0);
+
+        $this->assertDatabaseCount('marketing_alert_events', 0);
+    }
+
+    public function test_client_performance_lists_this_months_budget_status(): void
+    {
+        $owner = User::factory()->create();
+        $this->actingAs($owner);
+        $client = $owner->clients()->create(['name' => '預算客戶']);
+        $campaign = $this->createCampaign($client);
+        $this->createGoogleAdsReport($campaign, $owner, ['2026-11-02' => '12000']);
+        ClientMonthlyBudget::factory()->create(['client_id' => $client->id, 'month' => '2026-11', 'currency_code' => 'TWD', 'total_budget' => '30000', 'google_ads_budget' => null, 'meta_marketing_budget' => null]);
+
+        $this->get(route('clients.performance'))
+            ->assertOk()
+            ->assertSee('消耗過快')
+            ->assertSee('已用 40%（TWD）');
     }
 
     private function createCampaign(Client $client): SocialEngagementTarget

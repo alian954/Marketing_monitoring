@@ -4,9 +4,11 @@ namespace App\Http\Controllers;
 
 use App\Models\Client;
 use App\Models\ClientExchangeRate;
+use App\Models\ClientMonthlyBudget;
 use App\Models\SocialEngagementTarget;
 use App\Models\User;
 use App\Services\CampaignPortfolioMarketingSummary;
+use App\Services\ClientCrossPlatformReport;
 use App\Services\ClientPortfolioCsv;
 use App\Services\ClientPortfolioEstimatedProfitabilitySummary;
 use App\Services\ClientPortfolioMetricComparison;
@@ -30,6 +32,7 @@ class ClientPortfolioController extends Controller
         ClientPortfolioEstimatedProfitabilitySummary $estimatedProfitabilitySummary,
         ClientPortfolioMetricComparison $metricComparison,
         ClientPortfolioReportingPeriod $reportingPeriod,
+        ClientCrossPlatformReport $crossPlatformReport,
     ): View|RedirectResponse {
         $reportPeriod = $this->validatedReportingPeriod($request, $reportingPeriod);
 
@@ -63,6 +66,7 @@ class ClientPortfolioController extends Controller
             $reportPeriod,
             $clientSearch,
             $comparisonPeriod,
+            $crossPlatformReport,
         );
 
         return view('clients.performance', compact(
@@ -257,6 +261,7 @@ class ClientPortfolioController extends Controller
         array $reportPeriod,
         string $clientSearch,
         ?array $comparisonPeriod,
+        ?ClientCrossPlatformReport $crossPlatformReport = null,
     ): Collection {
         Client::ensureDefaultFor($user);
         $clientQuery = Client::query()->orderBy('name');
@@ -277,6 +282,9 @@ class ClientPortfolioController extends Controller
                 ->get();
         $asOf = now()->toImmutable();
         $marketingSummaries = $dashboardCampaignMarketingSummary->build($targets, $user, $asOf);
+        $budgetPacingByClient = $crossPlatformReport === null
+            ? []
+            : $this->budgetPacingByClient($clients, $targets, $marketingSummaries, $crossPlatformReport, $asOf);
         $exchangeRates = ClientExchangeRate::query()
             ->whereIn('client_id', $clientIds)
             ->get()
@@ -304,6 +312,7 @@ class ClientPortfolioController extends Controller
         $comparisonMarketingSummaries = $comparisonPeriodData['marketing_summaries'] ?? [];
 
         $clientPortfolioRows = $clients->map(function (Client $client) use (
+            $budgetPacingByClient,
             $campaignPortfolioMarketingSummary,
             $comparisonMarketingSummaries,
             $comparisonPeriod,
@@ -381,9 +390,44 @@ class ClientPortfolioController extends Controller
                 'uses_reporting_currency' => $usesReportingCurrency,
                 'coverage' => $portfolio['coverage'],
                 'comparison' => $comparison,
+                'budget_pacing' => $budgetPacingByClient[$client->getKey()] ?? null,
             ];
         });
 
         return $clientPortfolioRows;
+    }
+
+    /**
+     * This month's budget pacing of every listed client that has a budget, independent of the report period.
+     *
+     * @param  EloquentCollection<int, Client>  $clients
+     * @param  EloquentCollection<int, SocialEngagementTarget>  $targets
+     * @param  array<int, array<string, mixed>>  $marketingSummaries
+     * @return array<int, array<string, mixed>>
+     */
+    private function budgetPacingByClient(
+        EloquentCollection $clients,
+        EloquentCollection $targets,
+        array $marketingSummaries,
+        ClientCrossPlatformReport $crossPlatformReport,
+        CarbonImmutable $asOf,
+    ): array {
+        $targetsByClient = $targets->groupBy('client_id');
+        $clientsById = $clients->keyBy('id');
+
+        return ClientMonthlyBudget::query()
+            ->whereIn('client_id', $clients->modelKeys())
+            ->where('month', $asOf->setTimezone('Asia/Taipei')->format('Y-m'))
+            ->get()
+            ->mapWithKeys(static fn (ClientMonthlyBudget $budget): array => [
+                (int) $budget->client_id => $crossPlatformReport->budgetPacingFromSummaries(
+                    $budget,
+                    $clientsById->get($budget->client_id),
+                    $targetsByClient->get($budget->client_id, new EloquentCollection),
+                    $marketingSummaries,
+                    $asOf,
+                ),
+            ])
+            ->all();
     }
 }

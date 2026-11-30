@@ -151,6 +151,7 @@
                             @endforeach
                             <th scope="col" class="numeric">平台 ROAS</th>
                             <th scope="col" class="numeric">媒體貢獻估算（原幣）</th>
+                            <th scope="col">本月預算</th>
                             <th scope="col">資料更新</th>
                         </tr>
                     </thead>
@@ -264,6 +265,16 @@
                                     @endif
                                     @if ($profitabilityCoverage['duplicate_mappings_excluded'] > 0)
                                         <span class="secondary-text">重複映射排除 {{ number_format($profitabilityCoverage['duplicate_mappings_excluded']) }}</span>
+                                    @endif
+                                </td>
+                                <td>
+                                    @if ($row['budget_pacing'] !== null && $row['budget_pacing']['total']['status'] !== null)
+                                        <a class="strong-link" href="{{ route('clients.budgets.index', ['client' => $row['client'], 'month' => $row['budget_pacing']['month']]) }}" aria-label="查看{{ $row['client']->name }}月預算">
+                                            <span class="budget-status budget-status--{{ $row['budget_pacing']['total']['status'] }}">{{ \App\Services\ClientBudgetPacing::STATUS_LABELS[$row['budget_pacing']['total']['status']] }}</span>
+                                        </a>
+                                        <span class="secondary-text">已用 {{ number_format($row['budget_pacing']['total']['spent_percent'], 0) }}%（{{ $row['budget_pacing']['currency_code'] }}）</span>
+                                    @else
+                                        <span class="secondary-text">未設定</span>
                                     @endif
                                 </td>
                                 <td>

@@ -10,7 +10,7 @@
             ->unique();
         $selectedMetric = old('metric', \App\Models\MarketingAlertRule::METRIC_ROAS_BELOW);
         $canManage = ! auth()->user()?->isReadOnlyWorkspaceMember();
-        $sourceLabels = ['meta_marketing' => 'Meta Ads', 'google_ads' => 'Google Ads', 'budget' => '活動預算'];
+        $sourceLabels = ['meta_marketing' => 'Meta Ads', 'google_ads' => 'Google Ads', 'budget' => '活動預算', 'monthly_budget' => '客戶月預算'];
     @endphp
 
     <div class="breadcrumbs" aria-label="頁面導覽">
@@ -22,7 +22,7 @@
     <div class="page-heading">
         <div class="heading-copy">
             <h1 class="page-title">{{ $client->name }}｜行銷警示</h1>
-            <p class="page-description">每天台北時間 07:23 檢查進行中活動前一日的 Meta Ads 與 Google Ads 數據，同一事件只通知一次。</p>
+            <p class="page-description">每天台北時間 07:23 檢查前一日的廣告數據與客戶整體狀況，同一事件只通知一次。</p>
         </div>
         <div class="heading-actions">
             <a class="button button-secondary" href="{{ route('clients.index') }}">返回客戶</a>
@@ -33,7 +33,7 @@
         <div class="panel-header">
             <div>
                 <h2 id="marketing-alert-rule-list-title" class="panel-title">警示規則</h2>
-                <p class="panel-description">{{ number_format($rules->count()) }} 條規則，套用到此客戶所有進行中的活動。</p>
+                <p class="panel-description">{{ number_format($rules->count()) }} 條規則，套用到此客戶與所有進行中的活動。</p>
             </div>
         </div>
         @if ($rules->isEmpty())
@@ -135,7 +135,7 @@
                     <div class="field-group">
                         <label class="field-label" for="marketing-alert-threshold">門檻</label>
                         <input class="field-input{{ $errors->has('threshold') ? ' is-invalid' : '' }}" id="marketing-alert-threshold" name="threshold" type="number" step="any" min="0" inputmode="decimal" value="{{ old('threshold') }}" aria-describedby="marketing-alert-threshold-help{{ $errors->has('threshold') ? ' marketing-alert-threshold-error' : '' }}" @if ($errors->has('threshold')) aria-invalid="true" @endif>
-                        <p id="marketing-alert-threshold-help" class="field-help">依所選類型填寫；留白時套用建議值，轉換歸零與數據未更新不需門檻。</p>
+                        <p id="marketing-alert-threshold-help" class="field-help">依所選類型填寫；留白時套用建議值，不需門檻的類型會忽略此欄。</p>
                         @error('threshold')<p id="marketing-alert-threshold-error" class="field-error" role="alert">{{ $message }}</p>@enderror
                     </div>
                     <div class="field-group">
@@ -186,7 +186,7 @@
         <div class="panel-header">
             <div>
                 <h2 id="marketing-alert-event-list-title" class="panel-title">最近觸發</h2>
-                <p class="panel-description">顯示最近 30 則，待處理 {{ number_format($unacknowledgedEventCount) }} 則。處理時可靜音同一活動的同類警示，靜音期間仍會記錄但不通知。</p>
+                <p class="panel-description">顯示最近 30 則，待處理 {{ number_format($unacknowledgedEventCount) }} 則。處理時可靜音同一對象的同類警示，靜音期間仍會記錄但不通知。</p>
             </div>
             @if ($canManage && $unacknowledgedEventCount > 0)
                 <form action="{{ route('clients.marketing-alerts.events.acknowledge-all', $client) }}" method="POST" class="inline-form">

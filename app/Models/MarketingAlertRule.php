@@ -28,6 +28,8 @@ class MarketingAlertRule extends Model
 
     public const METRIC_ANOMALY = 'anomaly';
 
+    public const METRIC_MONTHLY_BUDGET = 'monthly_budget';
+
     /**
      * @var array<string, array{label: string, threshold_label: string|null, default_threshold: string|null, help: string}>
      */
@@ -61,6 +63,12 @@ class MarketingAlertRule extends Model
             'threshold_label' => '超過時間進度（%）',
             'default_threshold' => '10',
             'help' => '累計花費超過依活動天數換算的預期花費，或已達活動預算；同一活動只通知一次。',
+        ],
+        self::METRIC_MONTHLY_BUDGET => [
+            'label' => '客戶月預算偏離',
+            'threshold_label' => '偏離時間進度（%）',
+            'default_threshold' => '10',
+            'help' => '依客戶月預算檢查總花費與各平台花費：消耗過快、消耗過慢或已用完。每月每種狀況只通知一次；數據不完整時不判斷消耗過慢。',
         ],
         self::METRIC_ANOMALY => [
             'label' => '數據偏離平常範圍',

@@ -78,19 +78,43 @@ class ClientCrossPlatformReport
     public function budgetPacing(ClientMonthlyBudget $budget, Client $client, User $user, CarbonImmutable $now): array
     {
         $period = $this->budgetPacing->dataPeriod($budget->month, $now);
-        $overview = null;
+        $targets = $period['has_elapsed_days']
+            ? $this->targets($client, $period['from'], $period['to'])
+            : new Collection;
 
-        if ($period['has_elapsed_days']) {
-            $targets = $this->targets($client, $period['from'], $period['to']);
-            $summaries = $this->dashboardCampaignMarketingSummary->build($targets, $user, $now);
-            $overview = $this->crossPlatformOverview->build(
+        return $this->budgetPacingFromSummaries(
+            $budget,
+            $client,
+            $targets,
+            $this->dashboardCampaignMarketingSummary->build($targets, $user, $now),
+            $now,
+        );
+    }
+
+    /**
+     * Pacing from marketing summaries that were already built, so a list of clients does not rebuild them per client.
+     *
+     * @param  Collection<int, SocialEngagementTarget>  $targets
+     * @param  array<int, array<string, mixed>>  $summaries
+     * @return array<string, mixed>
+     */
+    public function budgetPacingFromSummaries(
+        ClientMonthlyBudget $budget,
+        Client $client,
+        Collection $targets,
+        array $summaries,
+        CarbonImmutable $now,
+    ): array {
+        $period = $this->budgetPacing->dataPeriod($budget->month, $now);
+        $overview = $period['has_elapsed_days']
+            ? $this->crossPlatformOverview->build(
                 $targets,
                 $summaries,
                 $period['from'],
                 $period['to'],
                 $this->adPlatformMetrics->campaignsForPeriod($client, $period['from'], $period['to']),
-            );
-        }
+            )
+            : null;
 
         return $this->budgetPacing->pace($budget, $overview, $now);
     }

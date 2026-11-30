@@ -66,7 +66,9 @@ class ClientBudgetPacing
      *     data_through: string|null,
      *     total: array<string, mixed>,
      *     platforms: array<string, array<string, mixed>>,
-     *     unmatched_currency_spend: array<string, float>
+     *     unmatched_currency_spend: array<string, float>,
+     *     configured_sources: list<string>,
+     *     incomplete_sources: list<string>
      * }
      */
     public function pace(ClientMonthlyBudget $budget, ?array $overview, CarbonImmutable $now): array
@@ -113,6 +115,12 @@ class ClientBudgetPacing
             'total' => $this->line((float) $budget->total_budget, max($totalSpend, array_sum($platformSpend)), $daysInMonth, $elapsedDays),
             'platforms' => $platforms,
             'unmatched_currency_spend' => $unmatched,
+            'configured_sources' => array_keys(array_filter(
+                $overview['coverage'] ?? [],
+                static fn (array $source, string $key): bool => $key !== 'google_analytics' && $source['configured_campaigns'] > 0,
+                ARRAY_FILTER_USE_BOTH,
+            )),
+            'incomplete_sources' => $this->incompleteSources($overview['coverage'] ?? []),
         ];
     }
 
@@ -162,6 +170,20 @@ class ClientBudgetPacing
                 default => self::STATUS_ON_TRACK,
             },
         ];
+    }
+
+    /**
+     * Paid platforms whose configured campaigns are not all synced, so their spend may be understated.
+     *
+     * @param  array<string, array{configured_campaigns: int, stale_campaigns: int, unavailable_campaigns: int}>  $coverage
+     * @return list<string>
+     */
+    private function incompleteSources(array $coverage): array
+    {
+        return array_keys(array_filter(
+            array_intersect_key($coverage, ClientCrossPlatformOverview::PAID_SOURCES),
+            static fn (array $source): bool => $source['stale_campaigns'] + $source['unavailable_campaigns'] > 0,
+        ));
     }
 
     private function monthStart(string $month): CarbonImmutable
