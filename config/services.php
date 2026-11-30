@@ -70,6 +70,7 @@ return [
     'anthropic' => [
         'api_key' => env('ANTHROPIC_API_KEY'),
         'insight_model' => env('ANTHROPIC_INSIGHT_MODEL', 'claude-opus-5-5'),
+        'monthly_automatic_insight_limit' => (int) env('ANTHROPIC_MONTHLY_AUTOMATIC_INSIGHT_LIMIT', 50),
         'insight_effort' => env('ANTHROPIC_INSIGHT_EFFORT', 'medium'),
     ],
 

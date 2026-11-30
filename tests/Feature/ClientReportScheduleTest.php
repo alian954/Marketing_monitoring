@@ -4,14 +4,18 @@ namespace Tests\Feature;
 
 use App\Mail\ClientReportDelivered;
 use App\Models\Client;
+use App\Models\ClientMarketingAnnotation;
 use App\Models\ClientMarketingInsight;
 use App\Models\ClientReportSchedule;
 use App\Models\ClientReportShare;
 use App\Models\ClientReportTemplate;
+use App\Models\MarketingAlertRule;
 use App\Models\Organization;
 use App\Models\SocialEngagementTarget;
 use App\Models\User;
 use App\Models\WorkspaceMembership;
+use App\Services\MarketingInsightException;
+use App\Services\MarketingInsightWriter;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Mail\Mailables\Attachment;
@@ -364,6 +368,147 @@ class ClientReportScheduleTest extends TestCase
         $this->assertNull($mail->insightSummary);
         $mail->assertDontSeeInHtml('本期重點');
         $this->get($mail->reportUrl)->assertOk()->assertDontSee('成效洞察')->assertDontSee('整週摘要');
+    }
+
+    public function test_enabled_schedules_generate_their_insight_before_delivery(): void
+    {
+        Mail::fake();
+        $payloads = $this->fakeInsightWriter();
+        $this->travelTo(Carbon::parse('2026-11-30 08:03:00', 'Asia/Taipei'));
+        ['client' => $client, 'schedule' => $schedule] = $this->createAutomaticInsightSchedule();
+        ClientMarketingAnnotation::factory()->create(['client_id' => $client->id, 'occurred_on' => '2026-11-25', 'title' => '黑五開跑']);
+        $alertTarget = SocialEngagementTarget::withoutGlobalScopes()->where('client_id', $client->id)->sole();
+        MarketingAlertRule::factory()->create(['client_id' => $client->id])->events()->create([
+            'social_engagement_target_id' => $alertTarget->id,
+            'source' => 'google_ads',
+            'observed_on' => '2026-11-25',
+            'message' => '內部警示內容',
+        ]);
+
+        $this->artisan('client-reports:prepare-insights')->assertExitCode(0);
+        $this->artisan('client-reports:prepare-insights')->assertExitCode(0);
+
+        $insight = $client->marketingInsights()->sole();
+        $this->assertTrue($insight->is_automatic);
+        $this->assertSame(['2026-11-23', '2026-11-29'], [$insight->from_on->toDateString(), $insight->to_on->toDateString()]);
+        $this->assertSame(['黑五開跑'], array_column($payloads[0]['events'], 'title'), 'Internal alerts are not sent to the client unreviewed.');
+
+        $this->travelTo(Carbon::parse('2026-11-30 08:41:00', 'Asia/Taipei'));
+        $this->artisan('client-reports:send-scheduled')->assertExitCode(0);
+
+        $this->assertSame('自動摘要', Mail::sent(ClientReportDelivered::class)->first()->insightSummary);
+        $this->assertNotNull($schedule->refresh()->last_delivered_at);
+    }
+
+    public function test_a_failed_automatic_insight_does_not_block_the_report(): void
+    {
+        Mail::fake();
+        $this->fakeInsightWriter(failure: 'Claude API 目前請求過多，請稍後再試。');
+        $this->travelTo(Carbon::parse('2026-11-30 08:03:00', 'Asia/Taipei'));
+        ['client' => $client] = $this->createAutomaticInsightSchedule();
+
+        $this->artisan('client-reports:prepare-insights')->assertExitCode(0);
+        $this->artisan('client-reports:send-scheduled')->assertExitCode(0);
+
+        $this->assertSame(ClientMarketingInsight::STATUS_FAILED, $client->marketingInsights()->sole()->status);
+        $this->assertNull(Mail::sent(ClientReportDelivered::class)->sole()->insightSummary);
+    }
+
+    public function test_automatic_insights_require_opt_in_the_template_section_data_and_monthly_allowance(): void
+    {
+        $this->fakeInsightWriter();
+        $this->travelTo(Carbon::parse('2026-11-30 08:03:00', 'Asia/Taipei'));
+        ['schedule' => $notOptedIn] = $this->createAutomaticInsightSchedule();
+        $notOptedIn->update(['auto_generate_insight' => false]);
+        ['schedule' => $withoutSection] = $this->createAutomaticInsightSchedule();
+        $withoutSection->template->update(['report_sections' => ClientReportShare::DEFAULT_REPORT_SECTIONS]);
+        ['client' => $withoutData] = $this->createAutomaticInsightSchedule();
+        $withoutData->adPlatformDailyMetrics()->delete();
+        ['client' => $limited] = $this->createAutomaticInsightSchedule();
+        config(['services.anthropic.monthly_automatic_insight_limit' => 1]);
+        $limited->marketingInsights()->create([
+            'from_on' => '2026-11-16',
+            'to_on' => '2026-11-22',
+            'status' => ClientMarketingInsight::STATUS_COMPLETED,
+            'is_automatic' => true,
+            'input_payload' => [],
+        ]);
+
+        $this->artisan('client-reports:prepare-insights')->assertExitCode(0);
+
+        $this->assertDatabaseCount('client_marketing_insights', 1);
+    }
+
+    public function test_automatic_insight_is_off_unless_the_owner_selects_it(): void
+    {
+        ['owner' => $owner, 'client' => $client, 'template' => $template] = $this->createClientWithTemplate();
+        $input = ['template_id' => $template->id, 'frequency' => ClientReportSchedule::FREQUENCY_WEEKLY, 'recipients' => 'client@example.com'];
+
+        $this->actingAs($owner)->post(route('clients.report-schedules.store', $client), $input);
+        $this->post(route('clients.report-schedules.store', $client), $input + ['auto_generate_insight' => '1']);
+
+        $this->assertSame([false, true], $client->reportSchedules()->orderBy('id')->get()->map->auto_generate_insight->all());
+        $this->get(route('clients.report-shares.index', $client))->assertOk()->assertSee('自動 AI 洞察');
+    }
+
+    /** @return \ArrayObject<int, array<string, mixed>> The payloads sent to the writer. */
+    private function fakeInsightWriter(?string $failure = null): \ArrayObject
+    {
+        $payloads = new \ArrayObject;
+        $this->app->instance(MarketingInsightWriter::class, new class($payloads, $failure) implements MarketingInsightWriter
+        {
+            /** @param \ArrayObject<int, array<string, mixed>> $payloads */
+            public function __construct(private \ArrayObject $payloads, private ?string $failure) {}
+
+            public function isConfigured(): bool
+            {
+                return true;
+            }
+
+            public function write(array $payload): array
+            {
+                $this->payloads->append($payload);
+
+                if ($this->failure !== null) {
+                    throw new MarketingInsightException($this->failure);
+                }
+
+                return [
+                    'content' => ['summary' => '自動摘要', 'highlights' => [], 'issues' => [], 'recommendations' => []],
+                    'model' => 'test-model',
+                    'input_tokens' => 1,
+                    'output_tokens' => 1,
+                ];
+            }
+        });
+
+        return $payloads;
+    }
+
+    /** @return array{client: Client, schedule: ClientReportSchedule} */
+    private function createAutomaticInsightSchedule(): array
+    {
+        ['client' => $client, 'template' => $template] = $this->createClientWithTemplate();
+        $template->update(['report_sections' => [...ClientReportShare::DEFAULT_REPORT_SECTIONS, ClientReportShare::SECTION_AI_INSIGHT]]);
+        $client->adPlatformDailyMetrics()->create([
+            'platform' => 'tiktok_ads',
+            'metric_on' => '2026-11-25',
+            'campaign_name' => '短影音',
+            'currency_code' => 'TWD',
+            'spend' => '1000',
+            'impressions' => 1000,
+            'clicks' => 10,
+            'conversions' => '1',
+            'conversion_value' => '500',
+        ]);
+        $schedule = ClientReportSchedule::factory()->create([
+            'client_report_template_id' => $template->id,
+            'recipients' => 'client@example.com',
+            'next_run_on' => '2026-11-30',
+            'auto_generate_insight' => true,
+        ]);
+
+        return compact('client', 'schedule');
     }
 
     private function createInsight(Client $client, string $fromOn, string $toOn, string $summary): ClientMarketingInsight

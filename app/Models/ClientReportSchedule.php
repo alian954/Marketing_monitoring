@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-#[Fillable(['client_report_template_id', 'frequency', 'recipients', 'next_run_on', 'paused_at', 'locale'])]
+#[Fillable(['client_report_template_id', 'frequency', 'recipients', 'next_run_on', 'paused_at', 'locale', 'auto_generate_insight'])]
 class ClientReportSchedule extends Model
 {
     public const FREQUENCY_WEEKLY = 'weekly';
@@ -94,6 +94,7 @@ class ClientReportSchedule extends Model
     {
         return [
             'recipients' => 'encrypted',
+            'auto_generate_insight' => 'boolean',
             'next_run_on' => 'immutable_date',
             'paused_at' => 'immutable_datetime',
             'last_attempted_at' => 'immutable_datetime',

@@ -26,6 +26,7 @@ Schedule::command('monitors:prune')->dailyAt('02:05')->withoutOverlapping();
 Schedule::command('audit:prune')->dailyAt('02:17')->withoutOverlapping();
 Schedule::command('auth:clear-resets')->everyFifteenMinutes()->withoutOverlapping();
 Schedule::command('marketing-alerts:evaluate')->dailyAt('07:23')->timezone('Asia/Taipei')->withoutOverlapping(60);
+Schedule::command('client-reports:prepare-insights')->dailyAt('08:03')->timezone('Asia/Taipei')->withoutOverlapping(60);
 Schedule::command('client-reports:send-scheduled')->dailyAt('08:41')->timezone('Asia/Taipei')->withoutOverlapping(60);
 Schedule::command('billing:send-expiry-reminders')->dailyAt('09:13')->timezone('Asia/Taipei')->withoutOverlapping();
 

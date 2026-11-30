@@ -53,7 +53,7 @@ class ClientReportScheduleController extends Controller
             return redirect()
                 ->route('clients.report-shares.index', $client)
                 ->withErrors($validator, 'reportSchedule')
-                ->withInput($request->only(['template_id', 'frequency', 'recipients', 'locale']));
+                ->withInput($request->only(['template_id', 'frequency', 'recipients', 'locale', 'auto_generate_insight']));
         }
 
         $validated = $validator->validated();
@@ -63,6 +63,7 @@ class ClientReportScheduleController extends Controller
             'frequency' => $validated['frequency'],
             'recipients' => implode("\n", $validated['recipients']),
             'locale' => $validated['locale'],
+            'auto_generate_insight' => $request->boolean('auto_generate_insight'),
             'next_run_on' => ClientReportSchedule::nextRunAfter($validated['frequency'], CarbonImmutable::now())->toDateString(),
         ]);
 

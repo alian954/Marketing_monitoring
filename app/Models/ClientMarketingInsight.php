@@ -13,7 +13,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * The data sent to the model is captured when the request is made, so the queued job never
  * needs the requesting user's workspace scope to read marketing data.
  */
-#[Fillable(['from_on', 'to_on', 'status', 'input_payload', 'requested_by_user_id'])]
+#[Fillable(['from_on', 'to_on', 'status', 'is_automatic', 'input_payload', 'requested_by_user_id'])]
 #[Hidden(['input_payload'])]
 class ClientMarketingInsight extends Model
 {
@@ -96,6 +96,7 @@ class ClientMarketingInsight extends Model
         return [
             'from_on' => 'immutable_date',
             'to_on' => 'immutable_date',
+            'is_automatic' => 'boolean',
             'input_payload' => 'encrypted:array',
             'content' => 'array',
             'completed_at' => 'immutable_datetime',

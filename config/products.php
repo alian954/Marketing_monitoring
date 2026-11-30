@@ -234,6 +234,7 @@ return [
             'meta-marketing:sync-due',
             'google-ads:sync-due',
             'ad-campaigns:discover',
+            'client-reports:prepare-insights',
             'client-reports:send-scheduled',
             'marketing-alerts:evaluate',
             'keywords:sync-rankings',

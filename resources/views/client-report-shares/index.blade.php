@@ -124,7 +124,7 @@
                         @foreach ($schedules as $schedule)
                             <tr>
                                 <th scope="row">{{ $schedule->template?->name ?? '已刪除樣板' }}</th>
-                                <td>{{ \App\Models\ClientReportSchedule::FREQUENCY_LABELS[$schedule->frequency] ?? $schedule->frequency }} <span class="secondary-text">{{ \App\Services\AppLocale::LABELS[$schedule->locale] ?? '' }}</span></td>
+                                <td>{{ \App\Models\ClientReportSchedule::FREQUENCY_LABELS[$schedule->frequency] ?? $schedule->frequency }} <span class="secondary-text">{{ \App\Services\AppLocale::LABELS[$schedule->locale] ?? '' }}{{ $schedule->auto_generate_insight ? '・自動 AI 洞察' : '' }}</span></td>
                                 <td>{{ implode('、', $schedule->recipientList()) }}</td>
                                 <td>
                                     @if ($schedule->isPaused())
@@ -197,6 +197,13 @@
                         @if ($scheduleErrors->has('frequency'))<p class="field-error" role="alert">{{ $scheduleErrors->first('frequency') }}</p>@endif
                     </div>
                     <x-locale-select id="report-schedule-locale" :selected="old('locale')" :error="$scheduleErrors->first('locale') ?: null" help="報表 Email、線上報表與 CSV 附件使用的語言。AI 洞察內容維持原文。" />
+                    <div class="field-group">
+                        <label class="report-share-target-option" for="report-schedule-auto-insight">
+                            <input id="report-schedule-auto-insight" name="auto_generate_insight" type="checkbox" value="1" aria-describedby="report-schedule-auto-insight-help" @checked(old('auto_generate_insight'))>
+                            <span>寄送前自動產生 AI 洞察</span>
+                        </label>
+                        <p id="report-schedule-auto-insight-help" class="field-help">樣板須勾選「AI 洞察」。寄送前會把此客戶彙總後的成效數據傳送給 Anthropic，內容不經人工確認就寄給收件人；未能及時產生時，報表照常寄出。</p>
+                    </div>
                     <div class="field-group">
                         <label class="field-label" for="report-schedule-recipients">收件信箱</label>
                         <textarea class="field-textarea{{ $scheduleRecipientErrors->isNotEmpty() ? ' is-invalid' : '' }}" id="report-schedule-recipients" name="recipients" rows="3" required autocomplete="email" autocorrect="off" autocapitalize="none" spellcheck="false" aria-describedby="report-schedule-recipients-help">{{ old('recipients') }}</textarea>

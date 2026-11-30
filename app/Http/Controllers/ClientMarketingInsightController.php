@@ -2,12 +2,9 @@
 
 namespace App\Http\Controllers;
 
-use App\Jobs\GenerateClientMarketingInsight;
 use App\Models\Client;
-use App\Models\ClientMarketingInsight;
 use App\Models\User;
-use App\Services\ClientCrossPlatformReport;
-use App\Services\ClientMarketingInsightPayloadBuilder;
+use App\Services\ClientMarketingInsightRequester;
 use App\Services\MarketingInsightWriter;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
@@ -23,8 +20,7 @@ class ClientMarketingInsightController extends Controller
     public function store(
         Request $request,
         Client $client,
-        ClientCrossPlatformReport $crossPlatformReport,
-        ClientMarketingInsightPayloadBuilder $payloadBuilder,
+        ClientMarketingInsightRequester $insightRequester,
         MarketingInsightWriter $insightWriter,
     ): RedirectResponse {
         $user = $request->user();
@@ -70,38 +66,15 @@ class ClientMarketingInsightController extends Controller
                 ->withErrors($validator->errors()->has('insight') ? $validator : ['insight' => '報表期間無效。']);
         }
 
-        $pending = $client->marketingInsights()
-            ->whereDate('from_on', $input['from'])
-            ->whereDate('to_on', $input['to'])
-            ->where('status', ClientMarketingInsight::STATUS_PENDING)
-            ->where('created_at', '>=', now()->subMinutes(15))
-            ->exists();
+        $requestedPeriod = ['from' => $input['from'], 'to' => $input['to']];
 
-        if ($pending) {
+        if ($insightRequester->hasPending($client, $requestedPeriod)) {
             return redirect()
                 ->route('clients.cross-platform', $period)
                 ->with('status', 'AI 摘要產生中，請稍後重新整理頁面。');
         }
 
-        $report = $crossPlatformReport->build($client, $user, ['from' => $input['from'], 'to' => $input['to']]);
-        $insight = $client->marketingInsights()->create([
-            'from_on' => $input['from'],
-            'to_on' => $input['to'],
-            'status' => ClientMarketingInsight::STATUS_PENDING,
-            'input_payload' => $payloadBuilder->build(
-                $client,
-                $report['overview'],
-                $report['comparison'],
-                $report['previous_period'],
-                $report['timeline'],
-                $report['budget_pacing'],
-                $report['store_revenue'],
-                $report['lead_funnel'],
-            ),
-            'requested_by_user_id' => $user->getKey(),
-        ]);
-
-        GenerateClientMarketingInsight::dispatch((int) $insight->getKey());
+        $insightRequester->request($client, $user, $requestedPeriod);
 
         return redirect()
             ->route('clients.cross-platform', $period)
