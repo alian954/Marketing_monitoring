@@ -32,6 +32,10 @@ class MarketingAlertRule extends Model
 
     public const METRIC_UNMANAGED_SPEND = 'unmanaged_spend';
 
+    public const METRIC_DELIVERY_ISSUE = 'delivery_issue';
+
+    public const METRIC_DELIVERY_STOPPED = 'delivery_stopped';
+
     /**
      * @var array<string, array{label: string, threshold_label: string|null, default_threshold: string|null, help: string}>
      */
@@ -77,6 +81,18 @@ class MarketingAlertRule extends Model
             'threshold_label' => '未納管花費占比上限（%）',
             'default_threshold' => '10',
             'help' => '廣告帳戶近 30 天有花費、但沒有綁定活動也未標示忽略的占比高於門檻；每月每種幣別只通知一次。',
+        ],
+        self::METRIC_DELIVERY_ISSUE => [
+            'label' => '廣告退審或無法投放',
+            'threshold_label' => null,
+            'default_threshold' => null,
+            'help' => '每 2 小時檢查廣告帳戶狀態，以及已綁定活動與其廣告的審核和投放狀態，出現新問題時通知。Performance Max 的素材資源群組審核不在檢查範圍。',
+        ],
+        self::METRIC_DELIVERY_STOPPED => [
+            'label' => '投放中斷',
+            'threshold_label' => null,
+            'default_threshold' => null,
+            'help' => '前 7 日至少有 3 天有花費，但昨日沒有任何花費；僅在數據已於今天同步時判斷。',
         ],
         self::METRIC_ANOMALY => [
             'label' => '數據偏離平常範圍',

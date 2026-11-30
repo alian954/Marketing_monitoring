@@ -56,6 +56,7 @@ class MarketingAlertRuleController extends Controller
                 'unacknowledgedEventCount' => $unacknowledgedEventCount,
                 'muteDayOptions' => self::MUTE_DAY_OPTIONS,
                 'lineTargets' => $lineTargets,
+                'deliveryIssues' => $client->adDeliveryIssues()->open()->with('target:id,tag')->latest('first_detected_at')->latest('id')->get(),
             ])
             ->header('Cache-Control', 'private, no-store');
     }

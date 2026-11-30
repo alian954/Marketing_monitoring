@@ -99,6 +99,11 @@ class Client extends Model
         return $this->hasMany(ClientAdCampaignScan::class);
     }
 
+    public function adDeliveryIssues(): HasMany
+    {
+        return $this->hasMany(ClientAdDeliveryIssue::class);
+    }
+
     public function marketingAnnotations(): HasMany
     {
         return $this->hasMany(ClientMarketingAnnotation::class);

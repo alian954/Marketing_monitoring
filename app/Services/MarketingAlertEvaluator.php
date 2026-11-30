@@ -14,6 +14,7 @@ use App\Models\SocialEngagementTargetGoogleAdsReport;
 use App\Models\SocialEngagementTargetMetaMarketingReport;
 use App\Models\Workspace;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
@@ -51,16 +52,21 @@ class MarketingAlertEvaluator
         private ProductEntitlementService $entitlements,
         private MonthlyBudgetAlertCandidates $monthlyBudgetCandidates,
         private UnmanagedSpendAlertCandidates $unmanagedSpendCandidates,
+        private AdDeliveryAlertCandidates $adDeliveryCandidates,
     ) {}
 
     /**
      * Evaluate every active rule of a client and queue notifications for newly triggered alerts.
      *
+     * @param  list<string>|null  $onlyMetrics  Limits the check to these rule metrics.
      * @return int The number of new alert events.
      */
-    public function evaluateClient(Client $client, CarbonImmutable $now): int
+    public function evaluateClient(Client $client, CarbonImmutable $now, ?array $onlyMetrics = null): int
     {
-        $rules = $client->marketingAlertRules()->whereNull('paused_at')->get();
+        $rules = $client->marketingAlertRules()
+            ->whereNull('paused_at')
+            ->when($onlyMetrics !== null, static fn (Builder $query): Builder => $query->whereIn('metric', $onlyMetrics))
+            ->get();
         $ownerUserId = $client->user_id === null ? null : (int) $client->user_id;
         $today = $now->setTimezone(self::TIMEZONE)->startOfDay();
 
@@ -114,6 +120,7 @@ class MarketingAlertEvaluator
         return match ($rule->metric) {
             MarketingAlertRule::METRIC_MONTHLY_BUDGET => $this->monthlyBudgetCandidates->build($rule, $client, $now),
             MarketingAlertRule::METRIC_UNMANAGED_SPEND => $this->unmanagedSpendCandidates->build($rule, $client, $yesterday),
+            MarketingAlertRule::METRIC_DELIVERY_ISSUE => $this->adDeliveryCandidates->build($client, $now),
             default => array_merge([], ...array_map(
                 fn (array $signal): array => $this->candidates($rule, $signal, $yesterday, $now),
                 $signals,
@@ -225,6 +232,16 @@ class MarketingAlertEvaluator
 
             $row = $sourceSignal['rows'][$yesterday->toDateString()] ?? null;
 
+            if ($rule->metric === MarketingAlertRule::METRIC_DELIVERY_STOPPED) {
+                $candidate = $this->deliveryStoppedCandidate($target, $source, $sourceSignal, $prefix, $yesterday);
+
+                if ($candidate !== null) {
+                    $candidates[] = $candidate;
+                }
+
+                continue;
+            }
+
             if ($row === null) {
                 continue;
             }
@@ -316,6 +333,47 @@ class MarketingAlertEvaluator
         }
 
         return $candidates;
+    }
+
+    /**
+     * Platforms omit days without delivery, so a missing row counts as no spend once today's sync has run.
+     *
+     * @param  array{label: string, mapped: bool, report: mixed, currency_code: string|null, rows: array<string, array<string, mixed>>}  $sourceSignal
+     * @return array<string, mixed>|null
+     */
+    private function deliveryStoppedCandidate(
+        SocialEngagementTarget $target,
+        string $source,
+        array $sourceSignal,
+        string $prefix,
+        CarbonImmutable $yesterday,
+    ): ?array {
+        $syncedAt = $sourceSignal['report']?->synced_at;
+        $spend = $this->number($sourceSignal['rows'][$yesterday->toDateString()]['spend_amount'] ?? null) ?? 0.0;
+
+        if ($syncedAt === null || $syncedAt->lessThan($yesterday->addDay()) || $spend > 0) {
+            return null;
+        }
+
+        $spendingDays = array_filter(
+            $this->historyRows($sourceSignal['rows'], $yesterday),
+            fn (array $row): bool => ($this->number($row['spend_amount'] ?? null) ?? 0.0) > 0,
+        );
+
+        return count($spendingDays) < self::MIN_HISTORY_DAYS ? null : $this->candidate(
+            $target,
+            $source,
+            $yesterday->toDateString(),
+            0.0,
+            $sourceSignal['currency_code'],
+            sprintf(
+                '%s %s 沒有任何花費，前 %d 日有 %d 天有花費，請確認活動、預算與帳戶狀態。',
+                $prefix,
+                $yesterday->format('n/j'),
+                self::HISTORY_DAYS,
+                count($spendingDays),
+            ),
+        );
     }
 
     /**

@@ -182,6 +182,53 @@ class GoogleAdsDataApi
     }
 
     /**
+     * The account status, the linked campaigns' primary status, and their enabled ads that were disapproved.
+     *
+     * @param  list<string>  $campaignIds
+     * @return array{account_status: string, campaigns: list<array{campaign_id: string, campaign_name: string, status: string}>, ads: list<array{campaign_id: string, ad_id: string, ad_name: null, status: string}>}
+     */
+    public function deliveryStatus(string $accessToken, string $customerId, ?string $loginCustomerId, array $campaignIds): array
+    {
+        $this->validateCustomerIds($customerId, $loginCustomerId);
+
+        if ($campaignIds === [] || preg_grep('/^\d{5,32}$/', $campaignIds, PREG_GREP_INVERT) !== []) {
+            throw new GoogleAdsApiException('Google Ads 活動 ID 格式無效。');
+        }
+
+        $ids = implode(', ', $campaignIds);
+        $rows = fn (string $query): array => array_map(
+            static function (array $row) use ($customerId): array {
+                if ((string) ($row['customer']['id'] ?? '') !== $customerId) {
+                    throw new GoogleAdsApiException('Google Ads API 回傳不同客戶的投放狀態。');
+                }
+
+                return $row;
+            },
+            $this->rowsFromStream($this->googleAdsRequest($accessToken, $customerId, 'googleAds:searchStream', $query, $loginCustomerId)),
+        );
+        $account = $rows('SELECT customer.id, customer.status FROM customer LIMIT 1')[0] ?? null;
+
+        if (! is_string($account['customer']['status'] ?? null)) {
+            throw new GoogleAdsApiException('Google Ads API 未回傳帳戶狀態。');
+        }
+
+        return [
+            'account_status' => $account['customer']['status'],
+            'campaigns' => array_map(static fn (array $row): array => [
+                'campaign_id' => (string) ($row['campaign']['id'] ?? ''),
+                'campaign_name' => (string) ($row['campaign']['name'] ?? ''),
+                'status' => (string) ($row['campaign']['primaryStatus'] ?? ''),
+            ], $rows("SELECT customer.id, campaign.id, campaign.name, campaign.primary_status FROM campaign WHERE campaign.id IN ({$ids})")),
+            'ads' => array_map(static fn (array $row): array => [
+                'campaign_id' => (string) ($row['campaign']['id'] ?? ''),
+                'ad_id' => (string) ($row['adGroupAd']['ad']['id'] ?? ''),
+                'ad_name' => null,
+                'status' => (string) ($row['adGroupAd']['policySummary']['approvalStatus'] ?? ''),
+            ], $rows("SELECT customer.id, campaign.id, ad_group_ad.ad.id, ad_group_ad.policy_summary.approval_status FROM ad_group_ad WHERE campaign.id IN ({$ids}) AND campaign.status = 'ENABLED' AND ad_group.status = 'ENABLED' AND ad_group_ad.status = 'ENABLED' AND ad_group_ad.policy_summary.approval_status = 'DISAPPROVED'")),
+        ];
+    }
+
+    /**
      * Every campaign of the account that spent money between the two dates, removed campaigns included.
      *
      * @return list<array{account_id: string, campaign_id: string, campaign_name: string, currency_code: string, spend_amount: string}>

@@ -108,6 +108,44 @@
         @endif
     </section>
 
+    @if ($deliveryIssues->isNotEmpty())
+        <section class="panel spaced-top" aria-labelledby="ad-delivery-issue-title">
+            <div class="panel-header">
+                <div>
+                    <h2 id="ad-delivery-issue-title" class="panel-title">目前的投放問題</h2>
+                    <p class="panel-description">{{ number_format($deliveryIssues->count()) }} 項，最近檢查於 <time datetime="{{ $deliveryIssues->max('last_detected_at')->toIso8601String() }}">{{ $deliveryIssues->max('last_detected_at')->timezone('Asia/Taipei')->format('Y/n/j H:i') }}</time>。</p>
+                </div>
+            </div>
+            <div class="data-table-wrap">
+                <table class="data-table">
+                    <caption class="sr-only">目前廣告帳戶、活動與廣告的投放問題</caption>
+                    <thead>
+                        <tr>
+                            <th scope="col">來源</th>
+                            <th scope="col">問題</th>
+                            <th scope="col">首次發現</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach ($deliveryIssues as $issue)
+                            <tr>
+                                <td>{{ $sourceLabels[$issue->source] ?? $issue->source }}</td>
+                                <td>
+                                    @if ($issue->target !== null)
+                                        <a href="{{ route('social-engagement-targets.report', $issue->target) }}">{{ $issue->message }}</a>
+                                    @else
+                                        {{ $issue->message }}
+                                    @endif
+                                </td>
+                                <td><time datetime="{{ $issue->first_detected_at->toIso8601String() }}">{{ $issue->first_detected_at->timezone('Asia/Taipei')->format('Y/n/j H:i') }}</time></td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    @endif
+
     @if ($canManage)
         <section class="panel spaced-top" aria-labelledby="create-marketing-alert-title">
             <div class="panel-header">

@@ -91,6 +91,56 @@ class MetaMarketingDataApi
     }
 
     /**
+     * The account status, the linked campaigns' effective status, and the account's ads that cannot deliver.
+     *
+     * @param  list<string>  $campaignIds
+     * @return array{account_status: string, campaigns: list<array{campaign_id: string, campaign_name: string, status: string}>, ads: list<array{campaign_id: string, ad_id: string, ad_name: string|null, status: string}>}
+     */
+    public function deliveryStatus(string $accessToken, string $adAccountId, array $campaignIds): array
+    {
+        if (preg_match('/^\d{5,32}$/', $adAccountId) !== 1) {
+            throw new MetaMarketingApiException('Meta 廣告帳戶 ID 格式無效，請輸入 5 至 32 位數字。');
+        }
+
+        $account = $this->successfulPayload(
+            ReadOnlyApiRequest::forBearerToken($accessToken, 10, retryRateLimitedResponses: false)
+                ->get($this->graphUrl('act_'.$adAccountId), ['fields' => 'account_id,account_status']),
+            'Meta 廣告帳戶',
+        );
+
+        if ((string) ($account['account_id'] ?? '') !== $adAccountId || ! is_numeric($account['account_status'] ?? null)) {
+            throw new MetaMarketingApiException('Meta 未回傳有效的廣告帳戶狀態。');
+        }
+
+        $campaigns = $this->accountRows($accessToken, $adAccountId, 'campaigns', [
+            'fields' => 'id,name,effective_status',
+            'filtering' => json_encode([['field' => 'id', 'operator' => 'IN', 'value' => $campaignIds]], JSON_THROW_ON_ERROR),
+        ], 'Meta Ads 活動');
+        $ads = $this->accountRows($accessToken, $adAccountId, 'ads', [
+            'fields' => 'id,name,campaign_id,effective_status',
+            'effective_status' => json_encode(['DISAPPROVED', 'WITH_ISSUES'], JSON_THROW_ON_ERROR),
+        ], 'Meta Ads 廣告');
+
+        return [
+            'account_status' => (string) $account['account_status'],
+            'campaigns' => array_values(array_filter(
+                array_map(static fn (array $row): array => [
+                    'campaign_id' => (string) ($row['id'] ?? ''),
+                    'campaign_name' => (string) ($row['name'] ?? ''),
+                    'status' => (string) ($row['effective_status'] ?? ''),
+                ], $campaigns),
+                static fn (array $campaign): bool => in_array($campaign['campaign_id'], $campaignIds, true),
+            )),
+            'ads' => array_map(static fn (array $row): array => [
+                'campaign_id' => (string) ($row['campaign_id'] ?? ''),
+                'ad_id' => (string) ($row['id'] ?? ''),
+                'ad_name' => is_string($row['name'] ?? null) ? $row['name'] : null,
+                'status' => (string) ($row['effective_status'] ?? ''),
+            ], $ads),
+        ];
+    }
+
+    /**
      * Every campaign of the ad account that spent money between the two dates.
      *
      * @return list<array{account_id: string, campaign_id: string, campaign_name: string, currency_code: string, spend_amount: string}>

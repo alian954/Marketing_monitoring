@@ -237,6 +237,7 @@ return [
             'client-reports:prepare-insights',
             'client-reports:send-scheduled',
             'marketing-alerts:evaluate',
+            'ad-delivery:check',
             'keywords:sync-rankings',
         ],
     ],
