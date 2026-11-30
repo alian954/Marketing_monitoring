@@ -182,6 +182,53 @@ class GoogleAdsDataApi
     }
 
     /**
+     * Every campaign of the account that spent money between the two dates, removed campaigns included.
+     *
+     * @return list<array{account_id: string, campaign_id: string, campaign_name: string, currency_code: string, spend_amount: string}>
+     */
+    public function campaignSpend(
+        string $accessToken,
+        string $customerId,
+        ?string $loginCustomerId,
+        string $fromOn,
+        string $toOn,
+    ): array {
+        $this->validateCustomerIds($customerId, $loginCustomerId);
+
+        if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $fromOn) !== 1 || preg_match('/^\d{4}-\d{2}-\d{2}$/', $toOn) !== 1) {
+            throw new GoogleAdsApiException('Google Ads 活動花費的日期格式無效。');
+        }
+
+        $query = "SELECT customer.id, customer.currency_code, campaign.id, campaign.name, metrics.cost_micros FROM campaign WHERE segments.date BETWEEN '{$fromOn}' AND '{$toOn}' AND metrics.cost_micros > 0 ORDER BY metrics.cost_micros DESC";
+        $payload = $this->googleAdsRequest($accessToken, $customerId, 'googleAds:searchStream', $query, $loginCustomerId);
+        $campaigns = [];
+
+        foreach ($this->rowsFromStream($payload) as $row) {
+            $campaignId = (string) ($row['campaign']['id'] ?? '');
+            $campaignName = $row['campaign']['name'] ?? null;
+            $currencyCode = $row['customer']['currencyCode'] ?? null;
+
+            if ((string) ($row['customer']['id'] ?? '') !== $customerId
+                || preg_match('/^\d{5,32}$/', $campaignId) !== 1
+                || ! is_string($campaignName)
+                || ! is_string($currencyCode)
+                || preg_match('/^[A-Z]{3}$/', $currencyCode) !== 1) {
+                throw new GoogleAdsApiException('Google Ads API 回傳不同客戶或格式無效的活動花費。');
+            }
+
+            $campaigns[] = [
+                'account_id' => $customerId,
+                'campaign_id' => $campaignId,
+                'campaign_name' => mb_substr(trim($campaignName) === '' ? $campaignId : trim($campaignName), 0, 255),
+                'currency_code' => $currencyCode,
+                'spend_amount' => $this->microsToDecimal($row['metrics']['costMicros'] ?? null),
+            ];
+        }
+
+        return $campaigns;
+    }
+
+    /**
      * @return array{
      *     campaign_id: string,
      *     campaign_name: string,

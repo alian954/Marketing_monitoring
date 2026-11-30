@@ -127,6 +127,7 @@
                                 <a class="button button-secondary button-small" href="{{ route('clients.report-shares.index', $client) }}">報表分享</a>
                                 <a class="button button-secondary button-small" href="{{ route('clients.marketing-alerts.index', $client) }}">行銷警示</a>
                                 <a class="button button-secondary button-small" href="{{ route('clients.budgets.index', $client) }}">月預算</a>
+                                <a class="button button-secondary button-small" href="{{ route('clients.ad-campaigns.index', $client) }}">活動盤點</a>
                                 <a class="button button-secondary button-small" href="{{ route('clients.store-revenue.index', $client) }}">電商營收</a>
                                 <a class="button button-secondary button-small" href="{{ route('clients.leads.index', $client) }}">名單成效</a>
                                 <a class="button button-secondary button-small" href="{{ route('clients.keywords.index', $client) }}">關鍵字排名</a>

@@ -29,6 +29,10 @@ class MetaMarketingDataApi
 
     private const DEMOGRAPHIC_INSIGHTS_REPORT_LIMIT = 200;
 
+    private const ACCOUNT_PAGE_LIMIT = 100;
+
+    private const MAX_ACCOUNT_PAGES = 50;
+
     /** @return array{access_token: string, expires_in: int|null} */
     public function exchangeAuthorizationCode(string $code, string $redirectUri, ?int $workspaceId = null): array
     {
@@ -84,6 +88,86 @@ class MetaMarketingDataApi
             'name' => trim($accountName),
             'currency_code' => $currencyCode,
         ];
+    }
+
+    /**
+     * Every campaign of the ad account that spent money between the two dates.
+     *
+     * @return list<array{account_id: string, campaign_id: string, campaign_name: string, currency_code: string, spend_amount: string}>
+     */
+    public function campaignSpend(string $accessToken, string $adAccountId, string $fromOn, string $toOn): array
+    {
+        $rows = $this->accountRows($accessToken, $adAccountId, 'insights', [
+            'fields' => 'account_id,campaign_id,campaign_name,spend,account_currency',
+            'level' => 'campaign',
+            'time_range' => json_encode(['since' => $fromOn, 'until' => $toOn], JSON_THROW_ON_ERROR),
+        ], 'Meta Ads Insights API');
+        $campaigns = [];
+
+        foreach ($rows as $row) {
+            $campaignId = (string) ($row['campaign_id'] ?? '');
+            $campaignName = $row['campaign_name'] ?? null;
+            $currencyCode = $row['account_currency'] ?? null;
+
+            if ((string) ($row['account_id'] ?? '') !== $adAccountId
+                || preg_match('/^\d{5,32}$/', $campaignId) !== 1
+                || ! is_string($campaignName)
+                || ! is_string($currencyCode)
+                || preg_match('/^[A-Z]{3}$/', $currencyCode) !== 1) {
+                throw new MetaMarketingApiException('Meta Ads Insights API 回傳了不同廣告帳戶或格式無效的活動花費。');
+            }
+
+            $spend = $this->decimalString($row['spend'] ?? '0');
+
+            if ((float) $spend > 0) {
+                $campaigns[] = [
+                    'account_id' => $adAccountId,
+                    'campaign_id' => $campaignId,
+                    'campaign_name' => mb_substr(trim($campaignName) === '' ? $campaignId : trim($campaignName), 0, 255),
+                    'currency_code' => $currencyCode,
+                    'spend_amount' => $spend,
+                ];
+            }
+        }
+
+        return $campaigns;
+    }
+
+    /**
+     * Reads every page of an ad account edge. Pages follow the cursor on the same URL, never a URL from the response.
+     *
+     * @param  array<string, string>  $parameters
+     * @return list<array<string, mixed>>
+     */
+    private function accountRows(string $accessToken, string $adAccountId, string $edge, array $parameters, string $serviceName): array
+    {
+        if (preg_match('/^\d{5,32}$/', $adAccountId) !== 1) {
+            throw new MetaMarketingApiException('Meta 廣告帳戶 ID 格式無效，請輸入 5 至 32 位數字。');
+        }
+
+        $rows = [];
+        $parameters['limit'] = (string) self::ACCOUNT_PAGE_LIMIT;
+
+        for ($page = 1; $page <= self::MAX_ACCOUNT_PAGES; $page++) {
+            $response = ReadOnlyApiRequest::forBearerToken($accessToken, 20, retryRateLimitedResponses: false)
+                ->get($this->graphUrl('act_'.$adAccountId.'/'.$edge), $parameters);
+            $payload = $this->successfulPayload($response, $serviceName);
+
+            if (! is_array($payload['data'] ?? null)) {
+                throw new MetaMarketingApiException($serviceName.' 回傳格式無效，請稍後再試。');
+            }
+
+            array_push($rows, ...array_values(array_filter($payload['data'], 'is_array')));
+            $cursor = $payload['paging']['cursors']['after'] ?? null;
+
+            if (! isset($payload['paging']['next']) || ! is_string($cursor) || $cursor === '') {
+                return $rows;
+            }
+
+            $parameters['after'] = $cursor;
+        }
+
+        throw new MetaMarketingApiException($serviceName.' 回傳資料過多，無法完整讀取。');
     }
 
     /**

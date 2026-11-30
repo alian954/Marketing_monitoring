@@ -10,7 +10,7 @@
             ->unique();
         $selectedMetric = old('metric', \App\Models\MarketingAlertRule::METRIC_ROAS_BELOW);
         $canManage = ! auth()->user()?->isReadOnlyWorkspaceMember();
-        $sourceLabels = ['meta_marketing' => 'Meta Ads', 'google_ads' => 'Google Ads', 'budget' => '活動預算', 'monthly_budget' => '客戶月預算'];
+        $sourceLabels = ['meta_marketing' => 'Meta Ads', 'google_ads' => 'Google Ads', 'budget' => '活動預算', 'monthly_budget' => '客戶月預算', 'ad_campaigns' => '廣告帳戶'];
     @endphp
 
     <div class="breadcrumbs" aria-label="頁面導覽">

@@ -3,6 +3,7 @@
 use App\Http\Controllers\AccountLocaleController;
 use App\Http\Controllers\ApiTokenController;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\ClientAdCampaignController;
 use App\Http\Controllers\ClientAdPlatformImportController;
 use App\Http\Controllers\ClientBudgetController;
 use App\Http\Controllers\ClientCompetitorController;
@@ -377,6 +378,25 @@ Route::middleware(['auth', EnsureCustomerAccount::class, EnsureOrganizationActiv
     Route::delete('/clients/{client}/leads', [ClientLeadController::class, 'destroy'])
         ->whereNumber('client')
         ->name('clients.leads.destroy');
+    Route::get('/clients/{client}/ad-campaigns', [ClientAdCampaignController::class, 'index'])
+        ->whereNumber('client')
+        ->name('clients.ad-campaigns.index');
+    Route::post('/clients/{client}/ad-campaigns/refresh', [ClientAdCampaignController::class, 'refresh'])
+        ->whereNumber('client')
+        ->middleware('throttle:5,1')
+        ->name('clients.ad-campaigns.refresh');
+    Route::post('/clients/{client}/ad-campaigns/{adCampaign}/bind', [ClientAdCampaignController::class, 'bind'])
+        ->whereNumber(['client', 'adCampaign'])
+        ->scopeBindings()
+        ->name('clients.ad-campaigns.bind');
+    Route::post('/clients/{client}/ad-campaigns/{adCampaign}/targets', [ClientAdCampaignController::class, 'storeTarget'])
+        ->whereNumber(['client', 'adCampaign'])
+        ->scopeBindings()
+        ->name('clients.ad-campaigns.targets.store');
+    Route::patch('/clients/{client}/ad-campaigns/{adCampaign}', [ClientAdCampaignController::class, 'update'])
+        ->whereNumber(['client', 'adCampaign'])
+        ->scopeBindings()
+        ->name('clients.ad-campaigns.update');
     Route::get('/clients/{client}/keywords', [ClientKeywordController::class, 'index'])
         ->whereNumber('client')
         ->name('clients.keywords.index');

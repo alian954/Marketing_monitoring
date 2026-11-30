@@ -50,6 +50,7 @@ class MarketingAlertEvaluator
         private CampaignDailyMarketingPerformanceReport $dailyPerformanceReport,
         private ProductEntitlementService $entitlements,
         private MonthlyBudgetAlertCandidates $monthlyBudgetCandidates,
+        private UnmanagedSpendAlertCandidates $unmanagedSpendCandidates,
     ) {}
 
     /**
@@ -112,6 +113,7 @@ class MarketingAlertEvaluator
     ): array {
         return match ($rule->metric) {
             MarketingAlertRule::METRIC_MONTHLY_BUDGET => $this->monthlyBudgetCandidates->build($rule, $client, $now),
+            MarketingAlertRule::METRIC_UNMANAGED_SPEND => $this->unmanagedSpendCandidates->build($rule, $client, $yesterday),
             default => array_merge([], ...array_map(
                 fn (array $signal): array => $this->candidates($rule, $signal, $yesterday, $now),
                 $signals,

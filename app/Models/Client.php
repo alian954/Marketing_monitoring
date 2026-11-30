@@ -89,6 +89,16 @@ class Client extends Model
         return $this->hasManyThrough(MarketingAlertEvent::class, MarketingAlertRule::class);
     }
 
+    public function adCampaigns(): HasMany
+    {
+        return $this->hasMany(ClientAdCampaign::class);
+    }
+
+    public function adCampaignScans(): HasMany
+    {
+        return $this->hasMany(ClientAdCampaignScan::class);
+    }
+
     public function marketingAnnotations(): HasMany
     {
         return $this->hasMany(ClientMarketingAnnotation::class);

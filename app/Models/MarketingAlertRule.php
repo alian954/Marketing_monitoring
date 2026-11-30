@@ -30,6 +30,8 @@ class MarketingAlertRule extends Model
 
     public const METRIC_MONTHLY_BUDGET = 'monthly_budget';
 
+    public const METRIC_UNMANAGED_SPEND = 'unmanaged_spend';
+
     /**
      * @var array<string, array{label: string, threshold_label: string|null, default_threshold: string|null, help: string}>
      */
@@ -69,6 +71,12 @@ class MarketingAlertRule extends Model
             'threshold_label' => '偏離時間進度（%）',
             'default_threshold' => '10',
             'help' => '依客戶月預算檢查總花費與各平台花費：消耗過快、消耗過慢或已用完。每月每種狀況只通知一次；數據不完整時不判斷消耗過慢。',
+        ],
+        self::METRIC_UNMANAGED_SPEND => [
+            'label' => '未納管廣告花費',
+            'threshold_label' => '未納管花費占比上限（%）',
+            'default_threshold' => '10',
+            'help' => '廣告帳戶近 30 天有花費、但沒有綁定活動也未標示忽略的占比高於門檻；每月每種幣別只通知一次。',
         ],
         self::METRIC_ANOMALY => [
             'label' => '數據偏離平常範圍',

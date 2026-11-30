@@ -118,6 +118,22 @@
         </section>
     @endif
 
+    @if ($unmanagedSpendGroups !== [])
+        <section class="panel spaced-top" aria-labelledby="cross-platform-unmanaged-title">
+            <div class="panel-header">
+                <div>
+                    <h2 id="cross-platform-unmanaged-title" class="panel-title">有廣告花費未計入本頁</h2>
+                    @foreach ($unmanagedSpendGroups as $group)
+                        <p class="panel-description">近 {{ \App\Services\ClientAdCampaignDiscovery::WINDOW_DAYS }} 天 {{ number_format($group['unmanaged_count']) }} 個活動未納管，花費 {{ number_format($group['unmanaged_spend'], 0) }} {{ $group['currency_code'] }}，占帳戶總花費 {{ number_format($group['unmanaged_percent'], 1) }}%。</p>
+                    @endforeach
+                </div>
+                <div class="row-actions">
+                    <a class="strong-link" href="{{ route('clients.ad-campaigns.index', $client) }}">查看活動盤點</a>
+                </div>
+            </div>
+        </section>
+    @endif
+
     @if ($budgetPacing !== null && $budgetPacing['total']['status'] !== null)
         <section class="panel spaced-top" aria-labelledby="cross-platform-budget-title">
             <div class="panel-header">

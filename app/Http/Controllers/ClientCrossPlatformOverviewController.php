@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Client;
 use App\Models\User;
+use App\Services\ClientAdCampaignCoverage;
 use App\Services\ClientCrossPlatformReport;
 use App\Services\ClientPortfolioReportingPeriod;
 use App\Services\MarketingInsightWriter;
@@ -23,6 +24,7 @@ class ClientCrossPlatformOverviewController extends Controller
         ClientPortfolioReportingPeriod $reportingPeriod,
         ClientCrossPlatformReport $crossPlatformReport,
         MarketingInsightWriter $insightWriter,
+        ClientAdCampaignCoverage $adCampaignCoverage,
     ): Response|RedirectResponse {
         $user = $request->user();
         abort_unless($user instanceof User, 401);
@@ -49,6 +51,10 @@ class ClientCrossPlatformOverviewController extends Controller
                 'budgetPacing' => $report['budget_pacing'],
                 'storeRevenue' => $report['store_revenue'],
                 'leadFunnel' => $report['lead_funnel'],
+                'unmanagedSpendGroups' => array_filter(
+                    $adCampaignCoverage->build($client)['groups'],
+                    static fn (array $group): bool => $group['unmanaged_spend'] > 0,
+                ),
                 'insight' => $client->marketingInsights()
                     ->whereDate('from_on', $period['from'])
                     ->whereDate('to_on', $period['to'])
