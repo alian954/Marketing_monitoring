@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Services\ClaudeMarketingInsightWriter;
 use App\Services\MarketingInsightWriter;
+use App\Services\MySqlIdentifierBlueprint;
 use App\Services\Probe\CurlProbeTransport;
 use App\Services\Probe\DcardBrowserRenderer;
 use App\Services\Probe\FixtureProbeClient;
@@ -22,6 +23,7 @@ use App\Services\Probe\TlsCertificateTransport;
 use App\Services\ProductRegistry;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
@@ -37,6 +39,7 @@ class AppServiceProvider extends ServiceProvider
             $app['config']->get('products', []),
         ));
 
+        $this->app->bind(Blueprint::class, MySqlIdentifierBlueprint::class);
         $this->app->bind(HostResolver::class, NativeHostResolver::class);
         $this->app->bind(MarketingInsightWriter::class, ClaudeMarketingInsightWriter::class);
         $this->app->bind(ProbeTransport::class, CurlProbeTransport::class);

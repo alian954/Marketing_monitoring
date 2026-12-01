@@ -19,7 +19,6 @@ return new class extends Migration
 
         Schema::table('social_engagement_targets', function (Blueprint $table): void {
             $table->foreignId('client_id')->nullable()->after('user_id')->constrained()->nullOnDelete();
-            $table->dropUnique('social_engagement_targets_user_id_tag_social_platform_unique');
         });
 
         foreach (DB::table('users')->select('id')->orderBy('id')->cursor() as $user) {
@@ -40,6 +39,10 @@ return new class extends Migration
                 'social_targets_user_client_tag_platform_unique',
             );
         });
+
+        Schema::table('social_engagement_targets', function (Blueprint $table): void {
+            $table->dropUnique('social_engagement_targets_user_id_tag_social_platform_unique');
+        });
     }
 
     /**
@@ -56,9 +59,12 @@ return new class extends Migration
         }
 
         Schema::table('social_engagement_targets', function (Blueprint $table): void {
+            $table->unique(['user_id', 'tag', 'social_platform']);
+        });
+
+        Schema::table('social_engagement_targets', function (Blueprint $table): void {
             $table->dropUnique('social_targets_user_client_tag_platform_unique');
             $table->dropConstrainedForeignId('client_id');
-            $table->unique(['user_id', 'tag', 'social_platform']);
         });
 
         Schema::table('monitors', function (Blueprint $table): void {
