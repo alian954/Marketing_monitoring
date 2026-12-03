@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\BillingPayment;
 use App\Models\Organization;
 use App\Models\PlanEntitlement;
 use App\Models\PlatformAuditAction;
@@ -13,9 +14,13 @@ use App\Models\SubscriptionItem;
 use App\Models\TrialRequest;
 use App\Models\User;
 use App\Models\WorkspaceMembership;
+use App\Notifications\SubscriptionExpiringNotification;
+use App\Services\BillingLedger;
 use App\Services\ProductEntitlementService;
+use Carbon\CarbonImmutable;
 use Database\Seeders\ProductCatalogSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Notification;
 use Tests\TestCase;
 
 class TrialRequestTest extends TestCase
@@ -31,8 +36,14 @@ class TrialRequestTest extends TestCase
         parent::setUp();
 
         $this->seed(ProductCatalogSeeder::class);
+        $this->travelTo(CarbonImmutable::parse('2026-12-10 12:00:00', 'Asia/Taipei'));
         $this->product = Product::query()->where('product_code', 'website-monitoring')->firstOrFail();
-        $this->plan = ProductPlan::factory()->for($this->product)->create(['name' => '專業版', 'status' => 'active']);
+        $this->plan = ProductPlan::factory()->for($this->product)->create([
+            'name' => '專業版',
+            'status' => 'active',
+            'amount_minor' => 99000,
+            'currency_code' => 'TWD',
+        ]);
         PlanEntitlement::query()->create([
             'product_id' => $this->product->getKey(),
             'product_plan_id' => $this->plan->getKey(),
@@ -213,6 +224,58 @@ class TrialRequestTest extends TestCase
             ->post(route('trials.store'), ['product_plan_id' => $this->plan->id])
             ->assertSessionHasNoErrors();
         $this->assertSame(2, TrialRequest::query()->count());
+    }
+
+    public function test_paying_for_the_trialed_plan_converts_the_trial_into_paid_access(): void
+    {
+        [, $organization] = $this->ownerWithOrganization();
+        $organization->forceFill(['entitlements_enforced_at' => now()])->save();
+        $trialRequest = TrialRequest::factory()->create(['organization_id' => $organization->id, 'product_plan_id' => $this->plan->id]);
+
+        $this->actingAs($this->platformAdmin(), 'platform')
+            ->post(route('platform.trial-requests.approve', $trialRequest), ['trial_days' => 7])
+            ->assertSessionHasNoErrors();
+        $trialSubscription = Subscription::query()->where('organization_id', $organization->id)->sole();
+        $this->assertSame('trialing', $trialSubscription->status);
+
+        $ledger = app(BillingLedger::class);
+        $order = $ledger->createOrder($organization, [[
+            'product_plan_id' => $this->plan->id,
+            'quantity' => 1,
+            'service_starts_on' => '2026-12-10',
+            'service_ends_on' => '2027-01-09',
+        ]]);
+        $ledger->recordPayment($order, $order->total_minor, BillingPayment::METHOD_BANK_TRANSFER, now());
+
+        $subscription = Subscription::query()->where('organization_id', $organization->id)->sole();
+        $this->assertSame($trialSubscription->id, $subscription->id);
+        $this->assertSame('active', $subscription->status);
+        $item = SubscriptionItem::query()->where('organization_id', $organization->id)->sole();
+        $this->assertSame($subscription->id, $item->subscription_id);
+        $this->assertSame('2027-01-09 16:00:00', $item->ends_at->utc()->toDateTimeString());
+
+        $entitlements = app(ProductEntitlementService::class);
+        $this->assertTrue($entitlements->resolve($organization->refresh(), 'website-monitoring', 'monitoring.targets', now()->addDays(20))->isGranted);
+        $this->assertFalse($entitlements->resolve($organization, 'website-monitoring', 'monitoring.targets', now()->addDays(31))->isGranted);
+    }
+
+    public function test_owner_is_reminded_before_an_approved_trial_ends(): void
+    {
+        Notification::fake();
+        [$owner, $organization] = $this->ownerWithOrganization();
+        $trialRequest = TrialRequest::factory()->create(['organization_id' => $organization->id, 'product_plan_id' => $this->plan->id]);
+
+        $this->actingAs($this->platformAdmin(), 'platform')
+            ->post(route('platform.trial-requests.approve', $trialRequest), ['trial_days' => 7])
+            ->assertSessionHasNoErrors();
+
+        $this->artisan('billing:send-expiry-reminders')->assertExitCode(0);
+
+        Notification::assertSentToTimes($owner, SubscriptionExpiringNotification::class, 1);
+        Notification::assertSentTo(
+            $owner,
+            fn (SubscriptionExpiringNotification $notification): bool => $notification->expiringProducts[0]['product_name'] === $this->product->name,
+        );
     }
 
     /**
