@@ -579,6 +579,8 @@ class SocialEngagementCampaignReportTest extends TestCase
 
     public function test_campaign_report_export_leaves_unavailable_sources_and_metrics_blank(): void
     {
+        $this->travelTo('2026-11-15 12:00:00');
+
         $target = SocialEngagementTarget::factory()->create([
             'tag' => 'Unconnected campaign',
             'social_platform' => 'instagram',

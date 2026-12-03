@@ -185,6 +185,8 @@ class SocialEngagementCampaignBusinessGoalReportTest extends TestCase
 
     public function test_revenue_goal_is_not_compared_across_currencies(): void
     {
+        $this->travelTo('2026-11-15 12:00:00');
+
         $target = $this->businessGoalTarget('total_revenue', '1000.0000', 'TWD');
         $analyticsReport = $this->analyticsReport([
             'key_events' => '12.5000',
@@ -209,6 +211,8 @@ class SocialEngagementCampaignBusinessGoalReportTest extends TestCase
 
     public function test_revenue_goal_without_a_report_currency_has_no_completion_percentage(): void
     {
+        $this->travelTo('2026-11-15 12:00:00');
+
         $target = $this->businessGoalTarget('total_revenue', '1000.0000', 'TWD');
         $analyticsReport = $this->analyticsReport([
             'total_revenue' => '800.0000',
@@ -229,6 +233,8 @@ class SocialEngagementCampaignBusinessGoalReportTest extends TestCase
 
     public function test_unconfigured_ga4_goal_does_not_fabricate_progress(): void
     {
+        $this->travelTo('2026-11-15 12:00:00');
+
         $target = SocialEngagementTarget::factory()->create([
             'tag' => 'Spring launch',
             'social_platform' => 'instagram',
@@ -260,6 +266,8 @@ class SocialEngagementCampaignBusinessGoalReportTest extends TestCase
 
     public function test_stale_ga4_values_remain_visible_without_a_completion_percentage(): void
     {
+        $this->travelTo('2026-11-15 12:00:00');
+
         $target = $this->businessGoalTarget('key_events', '20.0000');
         $analyticsReport = $this->analyticsReport(['key_events' => '12.5000']);
 
@@ -278,6 +286,8 @@ class SocialEngagementCampaignBusinessGoalReportTest extends TestCase
 
     public function test_missing_ga4_data_or_campaign_period_does_not_report_progress(): void
     {
+        $this->travelTo('2026-11-15 12:00:00');
+
         $target = $this->businessGoalTarget('key_events', '20.0000');
         $service = app(SocialEngagementCampaignBusinessGoalReport::class);
         $withoutReport = $service->build($target, null, false);

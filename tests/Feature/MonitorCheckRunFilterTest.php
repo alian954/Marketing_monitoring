@@ -342,6 +342,8 @@ class MonitorCheckRunFilterTest extends TestCase
 
     public function test_monitor_detail_keeps_filters_in_check_history_pagination_links(): void
     {
+        $this->travelTo('2026-11-15 12:00:00');
+
         $monitor = Monitor::factory()->create(['expected_text' => 'Campaign headline']);
         $user = User::factory()->create();
         CheckRun::factory()->for($monitor)->count(51)->create([
