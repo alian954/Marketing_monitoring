@@ -67,6 +67,7 @@ class ClientAdDeliveryMonitor
         private readonly ClientAdAccountAccess $accountAccess,
         private readonly GoogleAdsDataApi $googleAdsApi,
         private readonly MetaMarketingDataApi $metaMarketingApi,
+        private readonly ClientAdChangeTracker $changeTracker,
     ) {}
 
     /**
@@ -135,6 +136,7 @@ class ClientAdDeliveryMonitor
             $access['account']->login_customer_id,
             array_map('strval', $targets->keys()->all()),
         );
+        $this->changeTracker->record($client, 'google_ads', $delivery, $targets, now()->toImmutable());
 
         return [
             ...$this->accountIssues('Google Ads', $delivery['account_status'], self::GOOGLE_ACCOUNT_STATUSES),
@@ -160,6 +162,7 @@ class ClientAdDeliveryMonitor
             $access['account']->ad_account_id,
             array_map('strval', $targets->keys()->all()),
         );
+        $this->changeTracker->record($client, 'meta_marketing', $delivery, $targets, now()->toImmutable());
 
         return [
             ...$this->accountIssues('Meta', $delivery['account_status'], self::META_ACCOUNT_STATUSES),

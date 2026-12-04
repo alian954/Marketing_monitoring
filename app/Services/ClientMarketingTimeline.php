@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Client;
+use App\Models\ClientAdChangeLog;
 use App\Models\ClientMarketingAnnotation;
 use App\Models\Incident;
 use App\Models\MarketingAlertEvent;
@@ -10,7 +11,7 @@ use Carbon\CarbonImmutable;
 
 /**
  * Collects the dated events that explain a client's performance changes: manual calendar notes,
- * confirmed website monitoring incidents and triggered marketing alerts.
+ * confirmed website monitoring incidents, triggered marketing alerts and detected ad platform changes.
  */
 class ClientMarketingTimeline
 {
@@ -20,11 +21,14 @@ class ClientMarketingTimeline
 
     public const SOURCE_ALERT = 'alert';
 
+    public const SOURCE_AD_CHANGE = 'ad_change';
+
     /** @var array<string, string> */
     public const SOURCE_LABELS = [
         self::SOURCE_ANNOTATION => '行銷註記',
         self::SOURCE_INCIDENT => '網站監測事件',
         self::SOURCE_ALERT => '行銷警示',
+        self::SOURCE_AD_CHANGE => '廣告異動',
     ];
 
     private const MAX_ENTRIES = 200;
@@ -97,6 +101,24 @@ class ClientMarketingTimeline
                 'category_label' => (string) ($event->rule?->label() ?? '行銷警示'),
                 'title' => $event->message,
                 'note' => null,
+            ];
+        }
+
+        $adChanges = $client->adChangeLogs()
+            ->where('detected_at', '>=', $fromUtc)
+            ->where('detected_at', '<', $toUtc)
+            ->orderBy('detected_at')
+            ->limit(self::MAX_ENTRIES)
+            ->get();
+
+        foreach ($adChanges as $change) {
+            /** @var ClientAdChangeLog $change */
+            $entries[] = [
+                'date' => $change->detected_at->timezone(self::TIMEZONE)->toDateString(),
+                'source' => self::SOURCE_AD_CHANGE,
+                'category_label' => $change->sourceLabel().' '.$change->typeLabel(),
+                'title' => $change->subject_name.'：'.$change->summary(),
+                'note' => $change->note,
             ];
         }
 

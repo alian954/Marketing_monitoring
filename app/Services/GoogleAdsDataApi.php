@@ -185,7 +185,7 @@ class GoogleAdsDataApi
      * The account status, the linked campaigns' primary status, and their enabled ads that were disapproved.
      *
      * @param  list<string>  $campaignIds
-     * @return array{account_status: string, campaigns: list<array{campaign_id: string, campaign_name: string, status: string}>, ads: list<array{campaign_id: string, ad_id: string, ad_name: null, status: string}>}
+     * @return array{account_status: string, campaigns: list<array{campaign_id: string, campaign_name: string, status: string, budget_amount: string|null, budget_type: string|null}>, ads: list<array{campaign_id: string, ad_id: string, ad_name: null, status: string}>}
      */
     public function deliveryStatus(string $accessToken, string $customerId, ?string $loginCustomerId, array $campaignIds): array
     {
@@ -218,7 +218,11 @@ class GoogleAdsDataApi
                 'campaign_id' => (string) ($row['campaign']['id'] ?? ''),
                 'campaign_name' => (string) ($row['campaign']['name'] ?? ''),
                 'status' => (string) ($row['campaign']['primaryStatus'] ?? ''),
-            ], $rows("SELECT customer.id, campaign.id, campaign.name, campaign.primary_status FROM campaign WHERE campaign.id IN ({$ids})")),
+                'budget_amount' => is_numeric($row['campaignBudget']['amountMicros'] ?? null)
+                    ? bcdiv((string) $row['campaignBudget']['amountMicros'], '1000000', 4)
+                    : null,
+                'budget_type' => is_numeric($row['campaignBudget']['amountMicros'] ?? null) ? 'daily' : null,
+            ], $rows("SELECT customer.id, campaign.id, campaign.name, campaign.primary_status, campaign_budget.amount_micros FROM campaign WHERE campaign.id IN ({$ids})")),
             'ads' => array_map(static fn (array $row): array => [
                 'campaign_id' => (string) ($row['campaign']['id'] ?? ''),
                 'ad_id' => (string) ($row['adGroupAd']['ad']['id'] ?? ''),

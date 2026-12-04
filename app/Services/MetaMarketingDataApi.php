@@ -94,7 +94,7 @@ class MetaMarketingDataApi
      * The account status, the linked campaigns' effective status, and the account's ads that cannot deliver.
      *
      * @param  list<string>  $campaignIds
-     * @return array{account_status: string, campaigns: list<array{campaign_id: string, campaign_name: string, status: string}>, ads: list<array{campaign_id: string, ad_id: string, ad_name: string|null, status: string}>}
+     * @return array{account_status: string, campaigns: list<array{campaign_id: string, campaign_name: string, status: string, budget_amount: string|null, budget_type: string|null}>, ads: list<array{campaign_id: string, ad_id: string, ad_name: string|null, status: string}>}
      */
     public function deliveryStatus(string $accessToken, string $adAccountId, array $campaignIds): array
     {
@@ -113,7 +113,7 @@ class MetaMarketingDataApi
         }
 
         $campaigns = $this->accountRows($accessToken, $adAccountId, 'campaigns', [
-            'fields' => 'id,name,effective_status',
+            'fields' => 'id,name,effective_status,daily_budget,lifetime_budget',
             'filtering' => json_encode([['field' => 'id', 'operator' => 'IN', 'value' => $campaignIds]], JSON_THROW_ON_ERROR),
         ], 'Meta Ads 活動');
         $ads = $this->accountRows($accessToken, $adAccountId, 'ads', [
@@ -128,6 +128,16 @@ class MetaMarketingDataApi
                     'campaign_id' => (string) ($row['id'] ?? ''),
                     'campaign_name' => (string) ($row['name'] ?? ''),
                     'status' => (string) ($row['effective_status'] ?? ''),
+                    'budget_amount' => match (true) {
+                        is_numeric($row['daily_budget'] ?? null) && (float) $row['daily_budget'] > 0 => (string) $row['daily_budget'],
+                        is_numeric($row['lifetime_budget'] ?? null) && (float) $row['lifetime_budget'] > 0 => (string) $row['lifetime_budget'],
+                        default => null,
+                    },
+                    'budget_type' => match (true) {
+                        is_numeric($row['daily_budget'] ?? null) && (float) $row['daily_budget'] > 0 => 'daily',
+                        is_numeric($row['lifetime_budget'] ?? null) && (float) $row['lifetime_budget'] > 0 => 'lifetime',
+                        default => null,
+                    },
                 ], $campaigns),
                 static fn (array $campaign): bool => in_array($campaign['campaign_id'], $campaignIds, true),
             )),
