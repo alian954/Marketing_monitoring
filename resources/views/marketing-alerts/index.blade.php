@@ -124,6 +124,9 @@
                             <th scope="col">來源</th>
                             <th scope="col">問題</th>
                             <th scope="col">首次發現</th>
+                            @if ($canManage)
+                                <th scope="col"><span class="sr-only">操作</span></th>
+                            @endif
                         </tr>
                     </thead>
                     <tbody>
@@ -138,6 +141,11 @@
                                     @endif
                                 </td>
                                 <td><time datetime="{{ $issue->first_detected_at->toIso8601String() }}">{{ $issue->first_detected_at->timezone('Asia/Taipei')->format('Y/n/j H:i') }}</time></td>
+                                @if ($canManage)
+                                    <td>
+                                        @include('tasks.partials.create-from-source', ['client' => $client, 'sourceType' => \App\Models\ClientTask::SOURCE_AD_DELIVERY_ISSUE, 'sourceId' => $issue->getKey(), 'label' => $issue->message])
+                                    </td>
+                                @endif
                             </tr>
                         @endforeach
                     </tbody>
@@ -282,6 +290,7 @@
                                 @if ($canManage)
                                     <td>
                                         <div class="row-actions">
+                                            @include('tasks.partials.create-from-source', ['client' => $client, 'sourceType' => \App\Models\ClientTask::SOURCE_MARKETING_ALERT_EVENT, 'sourceId' => $event->getKey(), 'label' => $event->message])
                                             @if ($event->isAcknowledged() && ! $event->wasNotificationSuppressed())
                                                 <form action="{{ route('clients.marketing-alerts.events.update', [$client, $event]) }}" method="POST" class="inline-form">
                                                     @csrf
