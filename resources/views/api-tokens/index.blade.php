@@ -67,19 +67,26 @@
 
     <section class="panel spaced-top" aria-labelledby="api-token-list-title">
         <div class="panel-header">
-            <h2 id="api-token-list-title" class="panel-title">已建立的金鑰</h2>
+            <div>
+                <h2 id="api-token-list-title" class="panel-title">已建立的金鑰</h2>
+                <p class="panel-description">
+                    今日請求 {{ number_format($usageToday) }}@if ($dailyLimit > 0) / {{ number_format($dailyLimit) }} 次（台北時間每日重置，超過時 API 會回應 429）@else 次@endif
+                    @if ($dailyLimit > 0 && $usageToday >= $dailyLimit * 0.8)<span class="badge badge-warning">接近上限</span>@endif
+                </p>
+            </div>
         </div>
         @if ($tokens->isEmpty())
             <p class="empty-copy panel-body">尚未建立 API 金鑰。</p>
         @else
             <div class="data-table-wrap">
                 <table class="data-table">
-                    <caption class="sr-only">API 金鑰的名稱、建立者、最後使用時間與到期日</caption>
+                    <caption class="sr-only">API 金鑰的名稱、建立者、最後使用時間、請求量與到期日</caption>
                     <thead>
                         <tr>
                             <th scope="col">名稱</th>
                             <th scope="col">建立者</th>
                             <th scope="col">最後使用</th>
+                            <th scope="col" class="numeric">今日／近 30 天請求</th>
                             <th scope="col">到期</th>
                             <th scope="col"><span class="sr-only">操作</span></th>
                         </tr>
@@ -90,6 +97,10 @@
                                 <th scope="row">{{ $token->name }}<span class="secondary-text">{{ $token->token_prefix }}…@if ($token->allows_lead_writes) · 可寫入名單@endif</span></th>
                                 <td>{{ $token->user?->name ?? '—' }}</td>
                                 <td>{{ $token->last_used_at?->timezone('Asia/Taipei')->format('Y/n/j H:i') ?? '尚未使用' }}</td>
+                                <td class="numeric">
+                                    {{ number_format($usageByToken->get($token->id)['today'] ?? 0) }}／{{ number_format($usageByToken->get($token->id)['last_30_days'] ?? 0) }}
+                                    @if (($usageByToken->get($token->id)['rejected'] ?? 0) > 0)<span class="secondary-text">超量拒絕 {{ number_format($usageByToken->get($token->id)['rejected']) }}</span>@endif
+                                </td>
                                 <td>
                                     @if ($token->expires_at === null)
                                         不過期

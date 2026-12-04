@@ -531,6 +531,59 @@ class WorkspaceAccessController extends Controller
         return $invitation;
     }
 
+    public function editMemberPermissions(Request $request, int $membership): View
+    {
+        $owner = $this->workspaceOwnerFor($request);
+
+        return view('workspace-access.permissions', [
+            'membership' => $owner->workspaceMemberships()
+                ->whereKey($membership)
+                ->whereNull('revoked_at')
+                ->with('memberUser:id,name,email')
+                ->firstOrFail(),
+            'permissions' => config('workspace_permissions'),
+        ]);
+    }
+
+    public function updateMemberPermissions(Request $request, int $membership): RedirectResponse
+    {
+        $owner = $request->user();
+        abort_unless($owner instanceof User, 401);
+
+        $validated = $request->validate([
+            'mode' => ['required', 'string', Rule::in(['all', 'custom'])],
+            'permissions' => ['nullable', 'array'],
+            'permissions.*' => ['string', Rule::in(array_keys(config('workspace_permissions')))],
+        ], [
+            'mode.required' => '請選擇權限設定方式。',
+            'mode.in' => '所選權限設定方式無效。',
+            'permissions.*.in' => '所選權限無效。',
+        ]);
+        $permissions = $validated['mode'] === 'all'
+            ? null
+            : array_values(array_intersect(array_keys(config('workspace_permissions')), $validated['permissions'] ?? []));
+
+        DB::transaction(function () use ($owner, $membership, $permissions): void {
+            $workspaceMembership = $owner->workspaceMemberships()
+                ->whereKey($membership)
+                ->whereNull('revoked_at')
+                ->lockForUpdate()
+                ->firstOrFail();
+            $previousPermissions = $workspaceMembership->permissions;
+            $workspaceMembership->update(['permissions' => $permissions]);
+
+            if ($previousPermissions !== $permissions) {
+                $this->auditLogger->record(PlatformAuditAction::MemberPermissionsUpdated, $workspaceMembership, [
+                    'member_user_id' => $workspaceMembership->member_user_id,
+                    'before' => $previousPermissions,
+                    'after' => $permissions,
+                ], (int) $workspaceMembership->owner_user_id);
+            }
+        });
+
+        return redirect()->route('team.index')->with('status', '成員的功能權限已更新。');
+    }
+
     private function workspaceOwnerFor(Request $request): User
     {
         $user = $request->user();

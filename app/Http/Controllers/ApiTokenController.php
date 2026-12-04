@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Models\ApiToken;
+use App\Models\ApiTokenDailyUsage;
+use App\Models\Organization;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -26,8 +28,22 @@ class ApiTokenController extends Controller
         $user = $request->user();
         abort_unless($user instanceof User, 401);
 
+        $ownerId = $user->workspaceOwnerId();
+        $today = now('Asia/Taipei')->toDateString();
+        $usage = ApiTokenDailyUsage::query()
+            ->where('workspace_owner_user_id', $ownerId)
+            ->whereDate('used_on', '>=', now('Asia/Taipei')->subDays(29)->toDateString())
+            ->get();
+
         return response()
             ->view('api-tokens.index', [
+                'usageByToken' => $usage->groupBy('api_token_id')->map(static fn ($rows): array => [
+                    'today' => (int) $rows->filter(static fn (ApiTokenDailyUsage $row): bool => $row->used_on->toDateString() === $today)->sum('request_count'),
+                    'last_30_days' => (int) $rows->sum('request_count'),
+                    'rejected' => (int) $rows->sum('rejected_count'),
+                ]),
+                'usageToday' => (int) $usage->filter(static fn (ApiTokenDailyUsage $row): bool => $row->used_on->toDateString() === $today)->sum('request_count'),
+                'dailyLimit' => Organization::apiDailyRequestLimitForOwner($ownerId),
                 'tokens' => ApiToken::query()
                     ->where('workspace_owner_user_id', $user->workspaceOwnerId())
                     ->with('user:id,name')

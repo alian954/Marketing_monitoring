@@ -120,4 +120,41 @@
     </section>
 
     @include('auth.two-factor._settings')
+    @isset($loginEvents)
+        <section class="panel spaced-top" aria-labelledby="login-history-title">
+            <div class="panel-header">
+                <div>
+                    <h2 id="login-history-title" class="panel-title">{{ __('最近登入紀錄') }}</h2>
+                    <p class="panel-description">{{ __('最近 20 次登入與密碼錯誤的嘗試。若看到不認得的登入，請立即變更密碼並啟用雙因素驗證。') }}</p>
+                </div>
+            </div>
+            @if ($loginEvents->isEmpty())
+                <p class="empty-copy panel-body">{{ __('尚無紀錄。') }}</p>
+            @else
+                <div class="data-table-wrap">
+                    <table class="data-table">
+                        <caption class="sr-only">{{ __('登入時間、結果、IP 位址與裝置') }}</caption>
+                        <thead>
+                            <tr>
+                                <th scope="col">{{ __('時間') }}</th>
+                                <th scope="col">{{ __('結果') }}</th>
+                                <th scope="col">IP</th>
+                                <th scope="col">{{ __('裝置') }}</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach ($loginEvents as $loginEvent)
+                                <tr>
+                                    <td><time datetime="{{ $loginEvent->created_at->toIso8601String() }}">{{ $loginEvent->created_at->timezone('Asia/Taipei')->format('Y/n/j H:i') }}</time></td>
+                                    <td><span class="badge {{ $loginEvent->succeeded ? 'badge-completed' : 'badge-critical' }}">{{ $loginEvent->succeeded ? __('登入成功') : __('密碼錯誤') }}</span></td>
+                                    <td>{{ $loginEvent->ip_address ?? '—' }}</td>
+                                    <td>{{ $loginEvent->deviceLabel() }}</td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            @endif
+        </section>
+    @endisset
 @endsection

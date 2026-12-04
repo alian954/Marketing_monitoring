@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Models\LoginEvent;
 use App\Models\PlatformAuditAction;
 use App\Models\PlatformAuditEvent;
 use App\Services\PlatformAuditLogger;
@@ -15,6 +16,9 @@ class PruneAuditEvents extends Command
 {
     public function handle(PlatformAuditLogger $auditLogger): int
     {
+        $prunedLoginEvents = LoginEvent::query()->where('created_at', '<', now()->subDays(LoginEvent::RETENTION_DAYS))->delete();
+        $this->info('已清除 '.$prunedLoginEvents.' 筆超過 '.LoginEvent::RETENTION_DAYS.' 天的登入紀錄。');
+
         $retentionDays = config('platform.audit_retention_days');
 
         if ($retentionDays === null) {

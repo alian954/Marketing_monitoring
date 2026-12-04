@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use App\Services\LoginEventRecorder;
 use App\Services\PlatformConsole;
 use App\Services\TwoFactorLoginChallenge;
 use Illuminate\Http\RedirectResponse;
@@ -50,6 +51,8 @@ class PlatformAuthController extends Controller
         $guard = Auth::guard(self::GUARD);
 
         if (! $guard->validate($credentials)) {
+            $attemptedUser = $guard->getLastAttempted();
+            app(LoginEventRecorder::class)->recordFailure($attemptedUser instanceof User ? $attemptedUser : null, $credentials['email'], 'platform', $request);
             RateLimiter::hit($key, 60);
             throw ValidationException::withMessages(['email' => '電子郵件或密碼不正確。']);
         }

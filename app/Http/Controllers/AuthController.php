@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\LoginEvent;
 use App\Models\User;
+use App\Services\LoginEventRecorder;
 use App\Services\PlatformConsole;
 use App\Services\TwoFactorLoginChallenge;
 use Illuminate\Auth\Events\PasswordReset;
@@ -27,7 +29,13 @@ class AuthController extends Controller
 
     public function editPassword(Request $request, TwoFactorSettingsController $twoFactorSettings): View
     {
-        return view('auth.change-password', $twoFactorSettings->viewData($request));
+        return view('auth.change-password', $twoFactorSettings->viewData($request) + [
+            'loginEvents' => LoginEvent::query()
+                ->where('user_id', $request->user()?->getAuthIdentifier())
+                ->latest('id')
+                ->limit(20)
+                ->get(),
+        ]);
     }
 
     public function updatePassword(Request $request): RedirectResponse
@@ -152,6 +160,8 @@ class AuthController extends Controller
         $guard = Auth::guard();
 
         if (! $guard->validate($credentials)) {
+            $attemptedUser = $guard->getLastAttempted();
+            app(LoginEventRecorder::class)->recordFailure($attemptedUser instanceof User ? $attemptedUser : null, $credentials['email'], 'web', $request);
             RateLimiter::hit($key, 60);
             throw ValidationException::withMessages(['email' => __('電子郵件或密碼不正確。')]);
         }

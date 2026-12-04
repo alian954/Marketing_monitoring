@@ -328,6 +328,34 @@ class User extends Authenticatable implements HasLocalePreference
         return $this->workspaceClientIdsCache;
     }
 
+    /**
+     * Whether the user may use a permission group from config/workspace_permissions.php in the current workspace.
+     */
+    public function hasWorkspacePermission(string $permission): bool
+    {
+        $membership = $this->workspaceMembership;
+
+        if ($membership === null) {
+            return true;
+        }
+
+        return $membership->role === WorkspaceMembership::ROLE_EDITOR && $membership->hasPermission($permission);
+    }
+
+    /**
+     * Whether the user may open pages of a permission group that restricts viewing, such as contracts.
+     */
+    public function canViewWorkspaceArea(string $permission): bool
+    {
+        $membership = $this->workspaceMembership;
+
+        if ($membership === null || ! (config('workspace_permissions.'.$permission.'.restricts_viewing') ?? false)) {
+            return true;
+        }
+
+        return $membership->role === WorkspaceMembership::ROLE_EDITOR && $membership->hasPermission($permission);
+    }
+
     public function canCreateClient(): bool
     {
         return $this->isWorkspaceOwner()
