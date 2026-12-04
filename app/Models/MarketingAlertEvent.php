@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\WebhookEventRecorder;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -12,6 +13,8 @@ class MarketingAlertEvent extends Model
 {
     protected static function booted(): void
     {
+        static::created(static fn (MarketingAlertEvent $event) => app(WebhookEventRecorder::class)->marketingAlertTriggered($event));
+
         static::creating(static function (MarketingAlertEvent $event): void {
             $event->subject_key ??= self::targetSubjectKey((int) $event->social_engagement_target_id);
         });

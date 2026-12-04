@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\WebhookEventRecorder;
 use Database\Factories\IncidentFactory;
 use DateTimeInterface;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -68,6 +69,15 @@ class Incident extends Model
             'last_seen_at' => 'immutable_datetime',
             'resolved_at' => 'immutable_datetime',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        static::saved(static function (Incident $incident): void {
+            if ($incident->wasRecentlyCreated || $incident->wasChanged('state')) {
+                app(WebhookEventRecorder::class)->incidentChanged($incident);
+            }
+        });
     }
 
     public function monitor(): BelongsTo
