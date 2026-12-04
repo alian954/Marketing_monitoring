@@ -167,6 +167,8 @@
                                             ['name' => 'client_limit', 'id' => 'client-limit', 'label' => '客戶上限'],
                                             ['name' => 'monitor_limit', 'id' => 'monitor-limit', 'label' => '監測上限'],
                                             ['name' => 'campaign_limit', 'id' => 'campaign-limit', 'label' => '活動上限'],
+                                            ['name' => 'api_daily_request_limit', 'id' => 'api-daily-request-limit', 'label' => 'API 每日請求', 'max' => 10000000, 'help' => '留空用平台預設'],
+                                            ['name' => 'ai_monthly_request_limit', 'id' => 'ai-monthly-request-limit', 'label' => 'AI 每月次數', 'max' => 100000, 'help' => '留空用平台預設'],
                                         ] as $limitField)
                                             @php($fieldId = 'organization-'.$limitField['id'].'-'.$organization->id)
                                             @php($fieldHelpId = $fieldId.'-help')
@@ -174,8 +176,8 @@
                                             @php($hasLimitError = $errors->has($limitField['name']) && $sameOldOrganization)
                                             <div class="field-group platform-quota-field">
                                                 <label class="field-label" for="{{ $fieldId }}">{{ $limitField['label'] }}</label>
-                                                <span class="field-help" id="{{ $fieldHelpId }}">留空不限</span>
-                                                <input class="field-input @if($hasLimitError) is-invalid @endif" form="{{ $organizationFormId }}" id="{{ $fieldId }}" name="{{ $limitField['name'] }}" type="number" inputmode="numeric" min="1" max="65535" step="1" value="{{ $sameOldOrganization ? old($limitField['name']) : $organization->{$limitField['name']} }}" aria-describedby="{{ $fieldHelpId }} @if($hasLimitError) {{ $fieldErrorId }} @endif" @if($hasLimitError) aria-invalid="true" @endif>
+                                                <span class="field-help" id="{{ $fieldHelpId }}">{{ $limitField['help'] ?? '留空不限' }}</span>
+                                                <input class="field-input @if($hasLimitError) is-invalid @endif" form="{{ $organizationFormId }}" id="{{ $fieldId }}" name="{{ $limitField['name'] }}" type="number" inputmode="numeric" min="1" max="{{ $limitField['max'] ?? 65535 }}" step="1" value="{{ $sameOldOrganization ? old($limitField['name']) : $organization->{$limitField['name']} }}" aria-describedby="{{ $fieldHelpId }} @if($hasLimitError) {{ $fieldErrorId }} @endif" @if($hasLimitError) aria-invalid="true" @endif>
                                                 @if($hasLimitError)<span class="field-error" id="{{ $fieldErrorId }}" role="alert">{{ $errors->first($limitField['name']) }}</span>@endif
                                             </div>
                                         @endforeach

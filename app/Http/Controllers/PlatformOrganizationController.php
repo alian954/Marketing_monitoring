@@ -156,6 +156,8 @@ class PlatformOrganizationController extends Controller
             'client_limit' => ['nullable', 'integer', 'min:1', 'max:65535'],
             'monitor_limit' => ['nullable', 'integer', 'min:1', 'max:65535'],
             'campaign_limit' => ['nullable', 'integer', 'min:1', 'max:65535'],
+            'api_daily_request_limit' => ['nullable', 'integer', 'min:1', 'max:10000000'],
+            'ai_monthly_request_limit' => ['nullable', 'integer', 'min:1', 'max:100000'],
             'is_enabled' => ['required', 'boolean'],
         ], [
             'name.required' => '請輸入組織名稱。',
@@ -172,13 +174,19 @@ class PlatformOrganizationController extends Controller
             'campaign_limit.integer' => '活動上限必須是整數。',
             'campaign_limit.min' => '活動上限至少為 1；若不設上限請留空。',
             'campaign_limit.max' => '活動上限不得超過 65535。',
+            'api_daily_request_limit.integer' => 'API 每日請求上限必須是整數。',
+            'api_daily_request_limit.min' => 'API 每日請求上限至少為 1；若用平台預設請留空。',
+            'api_daily_request_limit.max' => 'API 每日請求上限不得超過 10,000,000。',
+            'ai_monthly_request_limit.integer' => 'AI 每月次數上限必須是整數。',
+            'ai_monthly_request_limit.min' => 'AI 每月次數上限至少為 1；若用平台預設請留空。',
+            'ai_monthly_request_limit.max' => 'AI 每月次數上限不得超過 100,000。',
             'is_enabled.required' => '請選擇組織狀態。',
             'is_enabled.boolean' => '組織狀態格式無效。',
         ]);
 
         $usageSettings = [];
 
-        foreach (['plan_name', 'client_limit', 'monitor_limit', 'campaign_limit'] as $field) {
+        foreach (['plan_name', 'client_limit', 'monitor_limit', 'campaign_limit', 'api_daily_request_limit', 'ai_monthly_request_limit'] as $field) {
             if (array_key_exists($field, $validated)) {
                 $usageSettings[$field] = $field === 'plan_name'
                     ? $this->planName($validated[$field])
@@ -422,6 +430,8 @@ class PlatformOrganizationController extends Controller
             'client_limit' => $organization->client_limit,
             'monitor_limit' => $organization->monitor_limit,
             'campaign_limit' => $organization->campaign_limit,
+            'api_daily_request_limit' => $organization->api_daily_request_limit,
+            'ai_monthly_request_limit' => $organization->ai_monthly_request_limit,
             'is_enabled' => (bool) $organization->is_enabled,
         ];
     }

@@ -13,7 +13,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
-#[Fillable(['name', 'owner_user_id', 'subscription_ends_on', 'seat_limit', 'plan_name', 'client_limit', 'monitor_limit', 'campaign_limit', 'is_enabled'])]
+#[Fillable(['name', 'owner_user_id', 'subscription_ends_on', 'seat_limit', 'plan_name', 'client_limit', 'monitor_limit', 'campaign_limit', 'is_enabled', 'api_daily_request_limit', 'ai_monthly_request_limit'])]
 #[Hidden(['owner_user_id'])]
 class Organization extends Model
 {
@@ -129,6 +129,34 @@ class Organization extends Model
             : $this->campaign_limit;
     }
 
+    /**
+     * Data API requests allowed per Taipei day: the organization's own quota, otherwise the platform default. 0 means unlimited.
+     */
+    public function apiDailyRequestLimit(): int
+    {
+        return $this->api_daily_request_limit ?? (int) config('services.data_api.daily_request_limit');
+    }
+
+    /**
+     * AI questions and analyses allowed per month: the organization's own quota, otherwise the platform default. 0 means unlimited.
+     */
+    public function aiMonthlyRequestLimit(): int
+    {
+        return $this->ai_monthly_request_limit ?? (int) config('services.anthropic.monthly_ai_request_limit');
+    }
+
+    public static function apiDailyRequestLimitForOwner(int $ownerUserId): int
+    {
+        return self::query()->where('owner_user_id', $ownerUserId)->first()?->apiDailyRequestLimit()
+            ?? (int) config('services.data_api.daily_request_limit');
+    }
+
+    public static function aiMonthlyRequestLimitForOwner(int $ownerUserId): int
+    {
+        return self::query()->where('owner_user_id', $ownerUserId)->first()?->aiMonthlyRequestLimit()
+            ?? (int) config('services.anthropic.monthly_ai_request_limit');
+    }
+
     public function hasAvailableMonitor(): bool
     {
         $monitorLimit = $this->monitorLimit();
@@ -208,6 +236,8 @@ class Organization extends Model
             'client_limit' => 'integer',
             'monitor_limit' => 'integer',
             'campaign_limit' => 'integer',
+            'api_daily_request_limit' => 'integer',
+            'ai_monthly_request_limit' => 'integer',
             'is_enabled' => 'boolean',
         ];
     }
