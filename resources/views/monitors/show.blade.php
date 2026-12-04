@@ -102,6 +102,7 @@
                 <button class="button button-secondary" type="submit">{{ $monitor->enabled ? '暫停監測' : '恢復監測' }}</button>
             </form>
             <a class="button button-secondary" href="{{ route('monitors.robots', $monitor) }}">檢視 robots.txt</a>
+            <a class="button button-secondary" href="{{ route('monitors.visual.show', $monitor) }}">視覺與表單檢查</a>
             @unless (auth()->user()?->isReadOnlyWorkspaceMember())
                 <a class="button button-secondary" href="{{ route('monitors.edit', $monitor) }}">編輯</a>
             @endunless
@@ -1574,6 +1575,9 @@
                                             @csrf
                                             <button class="button button-secondary button-small" type="submit">認領處理</button>
                                         </form>
+                                    @endif
+                                    @if ($monitor->client_id !== null && ! auth()->user()?->isReadOnlyWorkspaceMember())
+                                        @include('tasks.partials.create-from-source', ['client' => $monitor->client_id, 'sourceType' => \App\Models\ClientTask::SOURCE_INCIDENT, 'sourceId' => $incident->getKey(), 'label' => $incident->ruleLabel()])
                                     @endif
                                 </div>
                             @endif

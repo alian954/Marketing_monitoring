@@ -67,11 +67,22 @@ return [
         'api_version' => env('GOOGLE_ADS_API_VERSION', 'v26'),
     ],
 
+    'data_api' => [
+        // Requests per workspace per Taipei calendar day across all API tokens; 0 disables the quota.
+        'daily_request_limit' => (int) env('DATA_API_DAILY_REQUEST_LIMIT', 20000),
+    ],
+
+    'pagespeed' => [
+        'api_key' => env('PAGESPEED_API_KEY'),
+        'max_monitors_per_run' => (int) env('PAGESPEED_MAX_MONITORS_PER_RUN', 200),
+    ],
+
     'anthropic' => [
         'api_key' => env('ANTHROPIC_API_KEY'),
         'insight_model' => env('ANTHROPIC_INSIGHT_MODEL', 'claude-opus-5-5'),
         'monthly_automatic_insight_limit' => (int) env('ANTHROPIC_MONTHLY_AUTOMATIC_INSIGHT_LIMIT', 50),
         'insight_effort' => env('ANTHROPIC_INSIGHT_EFFORT', 'medium'),
+        'monthly_ai_request_limit' => (int) env('ANTHROPIC_MONTHLY_AI_REQUEST_LIMIT', 300),
     ],
 
 ];

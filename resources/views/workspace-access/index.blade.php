@@ -9,6 +9,8 @@
             <p class="page-description">邀請組織人員，並設定其資料範圍與維護權限。席次 {{ number_format($occupiedSeatCount) }} / {{ $seatLimit === null ? '不限' : number_format($seatLimit) }}，含待接受邀請。</p>
         </div>
         <a class="button button-secondary" href="{{ route('team.activity.index') }}">操作紀錄</a>
+        <a class="button button-secondary" href="{{ route('team.usage.index') }}">方案與用量</a>
+        <a class="button button-secondary" href="{{ route('team.data-export.show') }}">資料匯出與備份</a>
     </div>
 
     @if (session('createdInviteUrl'))
@@ -154,6 +156,10 @@
                                         </select>
                                         <button class="button button-quiet button-small" type="submit">更新權限</button>
                                     </form>
+                                    @if ($membership->role === \App\Models\WorkspaceMembership::ROLE_EDITOR)
+                                        <span class="secondary-text">功能：{{ $membership->permissionSummary() }}</span>
+                                        <a class="strong-link" href="{{ route('team.members.permissions.edit', $membership) }}">調整功能權限</a>
+                                    @endif
                                 </td>
                                 <td>
                                     {{ $membership->clientScopeLabel() }}

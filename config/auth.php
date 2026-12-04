@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\ClientPortalContact;
 use App\Models\User;
 
 return [
@@ -48,6 +49,12 @@ return [
             'driver' => 'session',
             'provider' => 'users',
         ],
+
+        // Client contacts sign in to the client portal with a one-time emailed link, never with a password.
+        'portal' => [
+            'driver' => 'session',
+            'provider' => 'portal_contacts',
+        ],
     ],
 
     /*
@@ -71,6 +78,11 @@ return [
         'users' => [
             'driver' => 'eloquent',
             'model' => env('AUTH_MODEL', User::class),
+        ],
+
+        'portal_contacts' => [
+            'driver' => 'eloquent',
+            'model' => ClientPortalContact::class,
         ],
 
         // 'users' => [

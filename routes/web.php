@@ -4,9 +4,12 @@ use App\Http\Controllers\AccountLocaleController;
 use App\Http\Controllers\ApiTokenController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\ClientAdCampaignController;
+use App\Http\Controllers\ClientAdChangeLogController;
 use App\Http\Controllers\ClientAdPlatformImportController;
+use App\Http\Controllers\ClientApprovalController;
 use App\Http\Controllers\ClientBudgetController;
 use App\Http\Controllers\ClientCompetitorController;
+use App\Http\Controllers\ClientContractController;
 use App\Http\Controllers\ClientController;
 use App\Http\Controllers\ClientCrossPlatformOverviewController;
 use App\Http\Controllers\ClientCurrencyController;
@@ -14,12 +17,17 @@ use App\Http\Controllers\ClientKeywordController;
 use App\Http\Controllers\ClientLeadController;
 use App\Http\Controllers\ClientMarketingAnnotationController;
 use App\Http\Controllers\ClientMarketingInsightController;
+use App\Http\Controllers\ClientPortalContactController;
 use App\Http\Controllers\ClientPortfolioController;
 use App\Http\Controllers\ClientReportScheduleController;
 use App\Http\Controllers\ClientReportShareController;
 use App\Http\Controllers\ClientReportSnapshotController;
 use App\Http\Controllers\ClientReportTemplateController;
+use App\Http\Controllers\ClientRoiController;
 use App\Http\Controllers\ClientStoreRevenueController;
+use App\Http\Controllers\ClientTaskController;
+use App\Http\Controllers\ClientTrackingHealthController;
+use App\Http\Controllers\ClientWebVitalsController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\FeatureGuideController;
 use App\Http\Controllers\GoogleAdsIntegrationController;
@@ -28,14 +36,18 @@ use App\Http\Controllers\GoogleSearchConsoleIntegrationController;
 use App\Http\Controllers\IncidentController;
 use App\Http\Controllers\IncidentHistoryController;
 use App\Http\Controllers\IntegrationApplicationCredentialController;
+use App\Http\Controllers\IntegrationStatusController;
 use App\Http\Controllers\LineMessagingIntegrationController;
 use App\Http\Controllers\LineWebhookController;
 use App\Http\Controllers\MaintenanceWindowController;
+use App\Http\Controllers\MarketingAiController;
 use App\Http\Controllers\MarketingAlertRuleController;
 use App\Http\Controllers\MetaMarketingIntegrationController;
 use App\Http\Controllers\MonitorController;
 use App\Http\Controllers\MonitorImportController;
+use App\Http\Controllers\MonitorVisualController;
 use App\Http\Controllers\NotificationController;
+use App\Http\Controllers\OrganizationUsageController;
 use App\Http\Controllers\PlatformAuditEventController;
 use App\Http\Controllers\PlatformAuthController;
 use App\Http\Controllers\PlatformBillingController;
@@ -45,6 +57,8 @@ use App\Http\Controllers\PlatformProductController;
 use App\Http\Controllers\PlatformSubscriptionController;
 use App\Http\Controllers\PlatformSystemStatusController;
 use App\Http\Controllers\PlatformTrialRequestController;
+use App\Http\Controllers\Portal\PortalAuthController;
+use App\Http\Controllers\Portal\PortalController;
 use App\Http\Controllers\RobotsReviewController;
 use App\Http\Controllers\SharedClientReportController;
 use App\Http\Controllers\SocialEngagementCampaignReportController;
@@ -54,16 +68,21 @@ use App\Http\Controllers\SocialEngagementTargetGoogleAnalyticsController;
 use App\Http\Controllers\SocialEngagementTargetMetaMarketingController;
 use App\Http\Controllers\StatusPageController;
 use App\Http\Controllers\StatusPageSubscriptionController;
+use App\Http\Controllers\TrashController;
 use App\Http\Controllers\TrialRequestController;
 use App\Http\Controllers\TwoFactorChallengeController;
 use App\Http\Controllers\TwoFactorSettingsController;
+use App\Http\Controllers\WebhookEndpointController;
 use App\Http\Controllers\WorkspaceAccessController;
 use App\Http\Controllers\WorkspaceActivityController;
+use App\Http\Controllers\WorkspaceDataExportController;
 use App\Http\Controllers\WorkspaceSwitchController;
 use App\Http\Middleware\EnforceProductFeatureAvailability;
+use App\Http\Middleware\EnforceWorkspaceMemberPermissions;
 use App\Http\Middleware\EnsureCustomerAccount;
 use App\Http\Middleware\EnsureOrganizationActive;
 use App\Http\Middleware\EnsurePlatformAdmin;
+use App\Http\Middleware\EnsurePortalContactActive;
 use App\Http\Middleware\EnsureWorkspaceOwner;
 use App\Http\Middleware\RejectReadOnlyWorkspaceMemberWrites;
 use App\Services\PlatformConsole;
@@ -125,6 +144,29 @@ Route::post('/status-subscriptions/{subscription}/unsubscribe', [StatusPageSubsc
     ->whereNumber('subscription')
     ->middleware('signed')
     ->name('status-page-subscriptions.unsubscribe.store');
+
+Route::prefix('portal')->name('portal.')->group(function (): void {
+    Route::get('/login', [PortalAuthController::class, 'create'])->name('login');
+    Route::post('/login', [PortalAuthController::class, 'sendLink'])->middleware('throttle:5,1')->name('login.send');
+    Route::get('/login/{token}', [PortalAuthController::class, 'showToken'])
+        ->where('token', '[A-Za-z0-9]{64}')
+        ->middleware('throttle:30,1')
+        ->name('login.token');
+    Route::post('/login/{token}', [PortalAuthController::class, 'consumeToken'])
+        ->where('token', '[A-Za-z0-9]{64}')
+        ->middleware('throttle:10,1')
+        ->name('login.token.consume');
+
+    Route::middleware(['auth:portal', EnsurePortalContactActive::class])->group(function (): void {
+        Route::get('/', [PortalController::class, 'home'])->name('home');
+        Route::post('/logout', [PortalAuthController::class, 'destroy'])->name('logout');
+        Route::get('/approvals/{approval}', [PortalController::class, 'showApproval'])->whereNumber('approval')->name('approvals.show');
+        Route::post('/approvals/{approval}/decision', [PortalController::class, 'decideApproval'])->whereNumber('approval')->middleware('throttle:30,1')->name('approvals.decision');
+        Route::post('/approvals/{approval}/comments', [PortalController::class, 'commentApproval'])->whereNumber('approval')->middleware('throttle:30,1')->name('approvals.comments');
+        Route::post('/tasks/{task}/review', [PortalController::class, 'reviewTask'])->whereNumber('task')->middleware('throttle:30,1')->name('tasks.review');
+        Route::get('/reports/{snapshot}', [PortalController::class, 'downloadReport'])->whereNumber('snapshot')->middleware('throttle:20,1')->name('reports.download');
+    });
+});
 
 Route::middleware('guest')->prefix('team/invitations')->name('team.invitations.')->group(function (): void {
     Route::get('/{token}', [WorkspaceAccessController::class, 'showInvitation'])
@@ -254,13 +296,16 @@ Route::middleware(['auth', EnsureCustomerAccount::class])->group(function (): vo
         ->name('workspaces.switch');
 });
 
-Route::middleware(['auth', EnsureCustomerAccount::class, EnsureOrganizationActive::class, RejectReadOnlyWorkspaceMemberWrites::class, EnforceProductFeatureAvailability::class])->group(function (): void {
+Route::middleware(['auth', EnsureCustomerAccount::class, EnsureOrganizationActive::class, RejectReadOnlyWorkspaceMemberWrites::class, EnforceWorkspaceMemberPermissions::class, EnforceProductFeatureAvailability::class])->group(function (): void {
     Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
     Route::get('/clients/performance/export.csv', [ClientPortfolioController::class, 'export'])->name('clients.performance.export');
     Route::get('/clients/performance', [ClientPortfolioController::class, 'index'])->name('clients.performance');
     Route::middleware(EnsureWorkspaceOwner::class)->prefix('team')->name('team.')->group(function (): void {
         Route::get('/', [WorkspaceAccessController::class, 'index'])->name('index');
         Route::get('/activity', WorkspaceActivityController::class)->name('activity.index');
+        Route::get('/usage', OrganizationUsageController::class)->name('usage.index');
+        Route::get('/data-export', [WorkspaceDataExportController::class, 'show'])->name('data-export.show');
+        Route::post('/data-export', [WorkspaceDataExportController::class, 'download'])->middleware('throttle:3,10')->name('data-export.download');
         Route::post('/invitations', [WorkspaceAccessController::class, 'storeInvitation'])
             ->middleware('throttle:10,1')
             ->name('invitations.store');
@@ -279,12 +324,79 @@ Route::middleware(['auth', EnsureCustomerAccount::class, EnsureOrganizationActiv
         Route::patch('/members/{membership}/clients', [WorkspaceAccessController::class, 'updateMemberClients'])
             ->whereNumber('membership')
             ->name('members.clients.update');
+        Route::get('/members/{membership}/permissions', [WorkspaceAccessController::class, 'editMemberPermissions'])
+            ->whereNumber('membership')
+            ->name('members.permissions.edit');
+        Route::patch('/members/{membership}/permissions', [WorkspaceAccessController::class, 'updateMemberPermissions'])
+            ->whereNumber('membership')
+            ->name('members.permissions.update');
+    });
+    Route::middleware(EnsureWorkspaceOwner::class)->prefix('webhooks')->name('webhooks.')->group(function (): void {
+        Route::get('/', [WebhookEndpointController::class, 'index'])->name('index');
+        Route::post('/', [WebhookEndpointController::class, 'store'])->middleware('throttle:10,1')->name('store');
+        Route::patch('/{webhook}', [WebhookEndpointController::class, 'update'])->whereNumber('webhook')->name('update');
+        Route::post('/{webhook}/test', [WebhookEndpointController::class, 'test'])->whereNumber('webhook')->middleware('throttle:10,1')->name('test');
+        Route::delete('/{webhook}', [WebhookEndpointController::class, 'destroy'])->whereNumber('webhook')->name('destroy');
     });
     Route::middleware(EnsureWorkspaceOwner::class)->prefix('api-tokens')->name('api-tokens.')->group(function (): void {
         Route::get('/', [ApiTokenController::class, 'index'])->name('index');
         Route::post('/', [ApiTokenController::class, 'store'])->middleware('throttle:10,1')->name('store');
         Route::delete('/{apiToken}', [ApiTokenController::class, 'destroy'])->whereNumber('apiToken')->name('destroy');
     });
+    Route::get('/tasks', [ClientTaskController::class, 'index'])->name('tasks.index');
+    Route::post('/tasks', [ClientTaskController::class, 'store'])->middleware('throttle:60,1')->name('tasks.store');
+    Route::post('/tasks/from-source', [ClientTaskController::class, 'storeFromSource'])->middleware('throttle:60,1')->name('tasks.from-source');
+    Route::get('/tasks/{task}', [ClientTaskController::class, 'show'])->whereNumber('task')->name('tasks.show');
+    Route::patch('/tasks/{task}', [ClientTaskController::class, 'update'])->whereNumber('task')->name('tasks.update');
+    Route::patch('/tasks/{task}/status', [ClientTaskController::class, 'updateStatus'])->whereNumber('task')->name('tasks.status.update');
+    Route::post('/tasks/{task}/comments', [ClientTaskController::class, 'storeComment'])->whereNumber('task')->middleware('throttle:60,1')->name('tasks.comments.store');
+    Route::delete('/tasks/{task}', [ClientTaskController::class, 'destroy'])->whereNumber('task')->name('tasks.destroy');
+    Route::post('/tasks/{task}/attachments', [ClientTaskController::class, 'storeAttachment'])->whereNumber('task')->middleware('throttle:30,1')->name('tasks.attachments.store');
+    Route::get('/tasks/{task}/attachments/{attachment}', [ClientTaskController::class, 'downloadAttachment'])->whereNumber('task')->whereNumber('attachment')->name('tasks.attachments.download');
+    Route::delete('/tasks/{task}/attachments/{attachment}', [ClientTaskController::class, 'destroyAttachment'])->whereNumber('task')->whereNumber('attachment')->name('tasks.attachments.destroy');
+    Route::get('/ai/portfolio-analysis', [MarketingAiController::class, 'portfolio'])->name('ai.portfolio-analysis.index');
+    Route::post('/ai/portfolio-analysis', [MarketingAiController::class, 'analyzePortfolio'])->middleware('throttle:5,1')->name('ai.portfolio-analysis.store');
+    Route::get('/clients/{client}/ai-questions', [MarketingAiController::class, 'questions'])->whereNumber('client')->name('clients.ai-questions.index');
+    Route::post('/clients/{client}/ai-questions', [MarketingAiController::class, 'ask'])->whereNumber('client')->middleware('throttle:10,1')->name('clients.ai-questions.store');
+    Route::get('/monitors/{monitor}/visual', [MonitorVisualController::class, 'show'])->whereNumber('monitor')->name('monitors.visual.show');
+    Route::patch('/monitors/{monitor}/visual', [MonitorVisualController::class, 'update'])->whereNumber('monitor')->name('monitors.visual.update');
+    Route::post('/monitors/{monitor}/visual/capture', [MonitorVisualController::class, 'capture'])->whereNumber('monitor')->middleware('throttle:6,1')->name('monitors.visual.capture');
+    Route::post('/monitors/{monitor}/visual/{snapshot}/baseline', [MonitorVisualController::class, 'acceptBaseline'])->whereNumber('monitor')->whereNumber('snapshot')->name('monitors.visual.baseline');
+    Route::get('/monitors/{monitor}/visual/{snapshot}/{variant}.png', [MonitorVisualController::class, 'image'])
+        ->whereNumber('monitor')
+        ->whereNumber('snapshot')
+        ->whereIn('variant', ['screenshot', 'diff'])
+        ->name('monitors.visual.image');
+    Route::get('/service-status', IntegrationStatusController::class)->name('service-status.index');
+    Route::get('/trash', [TrashController::class, 'index'])->name('trash.index');
+    Route::post('/trash/{type}/{item}/restore', [TrashController::class, 'restore'])->whereIn('type', ['tasks', 'approvals', 'contracts'])->whereNumber('item')->name('trash.restore');
+    Route::delete('/trash/{type}/{item}', [TrashController::class, 'destroy'])->whereIn('type', ['tasks', 'approvals', 'contracts'])->whereNumber('item')->name('trash.destroy');
+    Route::get('/contracts', [ClientContractController::class, 'index'])->name('contracts.index');
+    Route::post('/contracts', [ClientContractController::class, 'store'])->middleware('throttle:30,1')->name('contracts.store');
+    Route::get('/contracts/{contract}', [ClientContractController::class, 'edit'])->whereNumber('contract')->name('contracts.edit');
+    Route::patch('/contracts/{contract}', [ClientContractController::class, 'update'])->whereNumber('contract')->name('contracts.update');
+    Route::delete('/contracts/{contract}', [ClientContractController::class, 'destroy'])->whereNumber('contract')->name('contracts.destroy');
+    Route::get('/approvals', [ClientApprovalController::class, 'index'])->name('approvals.index');
+    Route::post('/approvals', [ClientApprovalController::class, 'store'])->middleware('throttle:60,1')->name('approvals.store');
+    Route::get('/approvals/{approval}', [ClientApprovalController::class, 'show'])->whereNumber('approval')->name('approvals.show');
+    Route::post('/approvals/{approval}/versions', [ClientApprovalController::class, 'storeVersion'])->whereNumber('approval')->middleware('throttle:60,1')->name('approvals.versions.store');
+    Route::post('/approvals/{approval}/comments', [ClientApprovalController::class, 'storeComment'])->whereNumber('approval')->middleware('throttle:60,1')->name('approvals.comments.store');
+    Route::patch('/approvals/{approval}/withdraw', [ClientApprovalController::class, 'withdraw'])->whereNumber('approval')->name('approvals.withdraw');
+    Route::delete('/approvals/{approval}', [ClientApprovalController::class, 'destroy'])->whereNumber('approval')->name('approvals.destroy');
+    Route::get('/clients/{client}/portal', [ClientPortalContactController::class, 'index'])->whereNumber('client')->name('clients.portal.index');
+    Route::post('/clients/{client}/portal/contacts', [ClientPortalContactController::class, 'store'])->whereNumber('client')->middleware('throttle:10,1')->name('clients.portal.contacts.store');
+    Route::post('/clients/{client}/portal/contacts/{portalContact}/resend', [ClientPortalContactController::class, 'resend'])
+        ->whereNumber('client')
+        ->whereNumber('portalContact')
+        ->scopeBindings()
+        ->middleware('throttle:10,1')
+        ->name('clients.portal.contacts.resend');
+    Route::delete('/clients/{client}/portal/contacts/{portalContact}', [ClientPortalContactController::class, 'destroy'])
+        ->whereNumber('client')
+        ->whereNumber('portalContact')
+        ->scopeBindings()
+        ->name('clients.portal.contacts.destroy');
+    Route::patch('/clients/{client}/portal/brand', [ClientPortalContactController::class, 'updateBrand'])->whereNumber('client')->name('clients.portal.brand.update');
     Route::get('/clients', [ClientController::class, 'index'])->name('clients.index');
     Route::post('/clients', [ClientController::class, 'store'])->name('clients.store');
     Route::put('/clients/{client}', [ClientController::class, 'update'])->whereNumber('client')->name('clients.update');
@@ -437,6 +549,27 @@ Route::middleware(['auth', EnsureCustomerAccount::class, EnsureOrganizationActiv
         ->whereNumber('marketingAnnotation')
         ->scopeBindings()
         ->name('clients.annotations.destroy');
+    Route::get('/clients/{client}/roi', [ClientRoiController::class, 'index'])->whereNumber('client')->name('clients.roi.index');
+    Route::post('/clients/{client}/roi/costs', [ClientRoiController::class, 'storeCost'])->whereNumber('client')->name('clients.roi.costs.store');
+    Route::delete('/clients/{client}/roi/costs/{monthlyCost}', [ClientRoiController::class, 'destroyCost'])
+        ->whereNumber('client')
+        ->whereNumber('monthlyCost')
+        ->scopeBindings()
+        ->name('clients.roi.costs.destroy');
+    Route::get('/clients/{client}/web-vitals', ClientWebVitalsController::class)
+        ->whereNumber('client')
+        ->name('clients.web-vitals');
+    Route::get('/clients/{client}/tracking-health', ClientTrackingHealthController::class)
+        ->whereNumber('client')
+        ->name('clients.tracking-health');
+    Route::get('/clients/{client}/ad-changes', [ClientAdChangeLogController::class, 'index'])
+        ->whereNumber('client')
+        ->name('clients.ad-changes.index');
+    Route::patch('/clients/{client}/ad-changes/{adChangeLog}', [ClientAdChangeLogController::class, 'update'])
+        ->whereNumber('client')
+        ->whereNumber('adChangeLog')
+        ->scopeBindings()
+        ->name('clients.ad-changes.update');
     Route::get('/clients/{client}/marketing-alerts', [MarketingAlertRuleController::class, 'index'])
         ->whereNumber('client')
         ->name('clients.marketing-alerts.index');

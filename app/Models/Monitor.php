@@ -133,6 +133,21 @@ class Monitor extends Model
         return $this->hasMany(CheckRun::class);
     }
 
+    public function visualSetting(): HasOne
+    {
+        return $this->hasOne(MonitorVisualSetting::class);
+    }
+
+    public function visualSnapshots(): HasMany
+    {
+        return $this->hasMany(MonitorVisualSnapshot::class);
+    }
+
+    public function webVitals(): HasMany
+    {
+        return $this->hasMany(MonitorWebVital::class);
+    }
+
     public function client(): BelongsTo
     {
         return $this->belongsTo(Client::class);

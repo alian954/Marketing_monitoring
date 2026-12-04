@@ -13,7 +13,7 @@ use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Facades\Auth;
 
-#[Fillable(['name', 'reporting_currency_code'])]
+#[Fillable(['name', 'reporting_currency_code', 'portal_brand_name'])]
 #[Hidden(['user_id', 'workspace_id'])]
 class Client extends Model
 {
@@ -102,6 +102,51 @@ class Client extends Model
     public function adDeliveryIssues(): HasMany
     {
         return $this->hasMany(ClientAdDeliveryIssue::class);
+    }
+
+    public function tasks(): HasMany
+    {
+        return $this->hasMany(ClientTask::class);
+    }
+
+    public function monthlyCosts(): HasMany
+    {
+        return $this->hasMany(ClientMonthlyCost::class);
+    }
+
+    public function contracts(): HasMany
+    {
+        return $this->hasMany(ClientContract::class);
+    }
+
+    public function portalContacts(): HasMany
+    {
+        return $this->hasMany(ClientPortalContact::class);
+    }
+
+    public function approvals(): HasMany
+    {
+        return $this->hasMany(ClientApproval::class);
+    }
+
+    /**
+     * The name shown to the client in the portal and its emails in place of this product's name.
+     */
+    public function portalBrandName(): string
+    {
+        $brandName = trim((string) $this->portal_brand_name);
+
+        return $brandName === '' ? (string) config('app.name') : $brandName;
+    }
+
+    public function adChangeLogs(): HasMany
+    {
+        return $this->hasMany(ClientAdChangeLog::class);
+    }
+
+    public function adCampaignStates(): HasMany
+    {
+        return $this->hasMany(ClientAdCampaignState::class);
     }
 
     public function marketingAnnotations(): HasMany

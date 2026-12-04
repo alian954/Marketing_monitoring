@@ -181,6 +181,19 @@
                 <p class="field-error" role="alert">{{ $insight->error_message ?? 'AI 摘要產生失敗，請重新產生。' }}</p>
             @else
                 <x-marketing-insight-sections :sections="$insight->sections()" />
+                @if ($insight->sections()['recommendations'] !== [] && ! auth()->user()?->isReadOnlyWorkspaceMember())
+                    <details class="dashboard-disclosure spaced-top">
+                        <summary>將改善建議轉成工作任務</summary>
+                        <ul class="insight-task-list">
+                            @foreach ($insight->sections()['recommendations'] as $recommendationIndex => $recommendation)
+                                <li>
+                                    <span>{{ $recommendation }}</span>
+                                    @include('tasks.partials.create-from-source', ['client' => $client, 'sourceType' => \App\Models\ClientTask::SOURCE_MARKETING_INSIGHT, 'sourceId' => $insight->getKey(), 'recommendation' => $recommendationIndex, 'label' => $recommendation])
+                                </li>
+                            @endforeach
+                        </ul>
+                    </details>
+                @endif
                 <p class="field-help">產生於 <time datetime="{{ $insight->completed_at?->toIso8601String() }}">{{ $insight->completed_at?->timezone('Asia/Taipei')->format('Y/n/j H:i') }}</time>。AI 摘要可能有誤，請對照上方數據確認後再提供給客戶。</p>
             @endif
         </div>

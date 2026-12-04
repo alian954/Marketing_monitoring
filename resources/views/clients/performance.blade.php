@@ -31,6 +31,7 @@
         </div>
         <div class="heading-actions">
             <a class="button button-secondary" href="{{ route('clients.performance.export', $exportParameters) }}">匯出 CSV</a>
+            <a class="button button-secondary" href="{{ route('ai.portfolio-analysis.index') }}">跨客戶 AI 分析</a>
             <a class="button button-secondary" href="{{ route('clients.index') }}">客戶管理</a>
         </div>
     </div>

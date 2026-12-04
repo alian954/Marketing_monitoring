@@ -124,6 +124,13 @@
                             <td class="numeric">{{ number_format($client->social_engagement_targets_count) }}</td>
                             <td>
                                 <a class="button button-secondary button-small" href="{{ route('clients.cross-platform', $client) }}">跨平台總覽</a>
+                                <a class="button button-secondary button-small" href="{{ route('clients.ai-questions.index', $client) }}">AI 問答</a>
+                                <a class="button button-secondary button-small" href="{{ route('tasks.index', ['client_id' => $client->id]) }}">工作任務</a>
+                                <a class="button button-secondary button-small" href="{{ route('clients.portal.index', $client) }}">客戶專區</a>
+                                @if (auth()->user()?->canViewWorkspaceArea('contracts'))
+                                    <a class="button button-secondary button-small" href="{{ route('contracts.index', ['client_id' => $client->id]) }}">合約</a>
+                                    <a class="button button-secondary button-small" href="{{ route('clients.roi.index', $client) }}">投資報酬</a>
+                                @endif
                                 <a class="button button-secondary button-small" href="{{ route('clients.report-shares.index', $client) }}">報表分享</a>
                                 <a class="button button-secondary button-small" href="{{ route('clients.marketing-alerts.index', $client) }}">行銷警示</a>
                                 <a class="button button-secondary button-small" href="{{ route('clients.budgets.index', $client) }}">月預算</a>
@@ -134,6 +141,9 @@
                                 <a class="button button-secondary button-small" href="{{ route('clients.competitors.index', $client) }}">競品監測</a>
                                 <a class="button button-secondary button-small" href="{{ route('clients.ad-imports.index', $client) }}">TikTok／LINE 廣告</a>
                                 <a class="button button-secondary button-small" href="{{ route('clients.annotations.index', $client) }}">行銷日曆</a>
+                                <a class="button button-secondary button-small" href="{{ route('clients.ad-changes.index', $client) }}">廣告異動</a>
+                                <a class="button button-secondary button-small" href="{{ route('clients.tracking-health', $client) }}">追蹤健康</a>
+                                <a class="button button-secondary button-small" href="{{ route('clients.web-vitals', $client) }}">網站速度</a>
                                 <a class="button button-secondary button-small" href="{{ route('clients.currencies.index', $client) }}">幣別與匯率</a>
                                 @unless ($client->isDefault() || $hasAssignments)
                                     <form action="{{ route('clients.destroy', $client) }}" method="POST" class="inline-form">

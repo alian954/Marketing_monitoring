@@ -2,7 +2,11 @@
 
 namespace App\Providers;
 
+use App\Models\User;
+use App\Services\ClaudeMarketingAdvisor;
 use App\Services\ClaudeMarketingInsightWriter;
+use App\Services\LoginEventRecorder;
+use App\Services\MarketingAdvisor;
 use App\Services\MarketingInsightWriter;
 use App\Services\MySqlIdentifierBlueprint;
 use App\Services\Probe\CurlProbeTransport;
@@ -21,10 +25,14 @@ use App\Services\Probe\StreamTlsCertificateTransport;
 use App\Services\Probe\TlsCertificateProbe;
 use App\Services\Probe\TlsCertificateTransport;
 use App\Services\ProductRegistry;
+use App\Services\Visual\PageScreenshotRenderer;
+use App\Services\Visual\PlaywrightPageScreenshotRenderer;
+use Illuminate\Auth\Events\Login;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 
@@ -42,6 +50,8 @@ class AppServiceProvider extends ServiceProvider
         $this->app->bind(Blueprint::class, MySqlIdentifierBlueprint::class);
         $this->app->bind(HostResolver::class, NativeHostResolver::class);
         $this->app->bind(MarketingInsightWriter::class, ClaudeMarketingInsightWriter::class);
+        $this->app->bind(MarketingAdvisor::class, ClaudeMarketingAdvisor::class);
+        $this->app->bind(PageScreenshotRenderer::class, PlaywrightPageScreenshotRenderer::class);
         $this->app->bind(ProbeTransport::class, CurlProbeTransport::class);
         $this->app->bind(DcardBrowserRenderer::class, PlaywrightDcardBrowserRenderer::class);
         $this->app->bind(RobotsTxtProbe::class, SecureRobotsTxtProbe::class);
@@ -63,6 +73,11 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        Event::listen(Login::class, static function (Login $event): void {
+            if ($event->user instanceof User && in_array($event->guard, ['web', 'platform'], true)) {
+                app(LoginEventRecorder::class)->recordSuccess($event->user, $event->guard, request());
+            }
+        });
         RateLimiter::for('login', static fn (Request $request): Limit => Limit::perMinute(30)->by('login-ip:'.(string) $request->ip())
         );
         RateLimiter::for('notification-test', static function (Request $request): Limit {

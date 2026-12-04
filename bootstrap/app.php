@@ -25,9 +25,11 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->api(prepend: [AuthenticateApiToken::class]);
         $middleware->prependToPriorityList(SubstituteBindings::class, AuthenticateApiToken::class);
         $middleware->validateCsrfTokens(except: ['webhooks/line/*']);
-        $middleware->redirectGuestsTo(
-            static fn (Request $request): string => $isConsoleRequest($request) ? route('platform.login') : route('login'),
-        );
+        $middleware->redirectGuestsTo(static fn (Request $request): string => match (true) {
+            $isConsoleRequest($request) => route('platform.login'),
+            $request->is('portal', 'portal/*') => route('portal.login'),
+            default => route('login'),
+        });
         $middleware->redirectUsersTo(
             static fn (Request $request): string => $isConsoleRequest($request) ? route('platform.index') : route('dashboard'),
         );

@@ -20,6 +20,7 @@ enum PlatformAuditAction: string
     case MemberInvitationAccepted = 'member.invitation_accepted';
     case MemberRoleUpdated = 'member.role_updated';
     case MemberClientScopeUpdated = 'member.client_scope_updated';
+    case MemberPermissionsUpdated = 'member.permissions_updated';
     case MemberRevoked = 'member.revoked';
     case BillingOrderCreated = 'billing.order_created';
     case BillingOrderCanceled = 'billing.order_canceled';
@@ -34,6 +35,7 @@ enum PlatformAuditAction: string
     case TwoFactorReset = 'account.two_factor_reset';
     case AuditEventsExported = 'audit.events_exported';
     case AuditEventsPruned = 'audit.events_pruned';
+    case WorkspaceDataExported = 'workspace.data_exported';
 
     /**
      * Prefix of actions that are kept regardless of the audit retention setting, because billing records carry statutory retention.
@@ -59,6 +61,7 @@ enum PlatformAuditAction: string
             self::MemberInvitationAccepted => '成員接受邀請',
             self::MemberRoleUpdated => '變更成員權限',
             self::MemberClientScopeUpdated => '變更成員客戶範圍',
+            self::MemberPermissionsUpdated => '變更成員功能權限',
             self::MemberRevoked => '撤銷成員存取',
             self::BillingOrderCreated => '開立訂單',
             self::BillingOrderCanceled => '取消訂單',
@@ -73,6 +76,7 @@ enum PlatformAuditAction: string
             self::TwoFactorReset => '重設雙因素驗證',
             self::AuditEventsExported => '匯出稽核紀錄',
             self::AuditEventsPruned => '清除過期稽核紀錄',
+            self::WorkspaceDataExported => '匯出工作區資料',
         };
     }
 }

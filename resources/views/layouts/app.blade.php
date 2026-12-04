@@ -21,7 +21,13 @@
                     <a class="nav-link" href="{{ route('dashboard') }}" @if (request()->routeIs('dashboard')) aria-current="page" @endif>{{ __('總覽') }}</a>
                     <a class="nav-link" href="{{ route('monitors.index') }}" @if (request()->routeIs('monitors.*')) aria-current="page" @endif>{{ __('監測項目') }}</a>
                     <a class="nav-link" href="{{ route('clients.index') }}" @if (request()->routeIs('clients.*')) aria-current="page" @endif>{{ __('客戶') }}</a>
+                    <a class="nav-link" href="{{ route('tasks.index') }}" @if (request()->routeIs('tasks.*')) aria-current="page" @endif>{{ __('工作任務') }}</a>
+                    <a class="nav-link" href="{{ route('approvals.index') }}" @if (request()->routeIs('approvals.*')) aria-current="page" @endif>{{ __('素材審核') }}</a>
+                    @if (auth()->user()?->canViewWorkspaceArea('contracts'))
+                        <a class="nav-link" href="{{ route('contracts.index') }}" @if (request()->routeIs('contracts.*')) aria-current="page" @endif>{{ __('合約') }}</a>
+                    @endif
                     <a class="nav-link" href="{{ route('notifications.index') }}" @if (request()->routeIs('notifications.*')) aria-current="page" @endif>{{ __('通知紀錄') }}</a>
+                    <a class="nav-link" href="{{ route('service-status.index') }}" @if (request()->routeIs('service-status.index')) aria-current="page" @endif>{{ __('服務狀態') }}</a>
                     @if (auth()->user()?->isWorkspaceOwner())
                         <a class="nav-link" href="{{ route('team.index') }}" @if (request()->routeIs('team.*')) aria-current="page" @endif>{{ __('組織成員') }}</a>
                     @endif
@@ -32,6 +38,7 @@
                         <a class="nav-link" href="{{ route('integrations.meta-marketing.edit') }}" @if (request()->routeIs('integrations.meta-marketing.*')) aria-current="page" @endif>{{ __('Meta Ads 整合') }}</a>
                         <a class="nav-link" href="{{ route('integrations.line.edit') }}" @if (request()->routeIs('integrations.line.*')) aria-current="page" @endif>{{ __('LINE 通知') }}</a>
                         <a class="nav-link" href="{{ route('api-tokens.index') }}" @if (request()->routeIs('api-tokens.*')) aria-current="page" @endif>{{ __('資料 API') }}</a>
+                        <a class="nav-link" href="{{ route('webhooks.index') }}" @if (request()->routeIs('webhooks.*')) aria-current="page" @endif>Webhook</a>
                     @endif
                     @if (auth()->user()?->isWorkspaceOwner())
                         <a class="nav-link" href="{{ route('trials.index') }}" @if (request()->routeIs('trials.*')) aria-current="page" @endif>{{ __('申請試用') }}</a>
